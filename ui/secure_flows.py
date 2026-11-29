@@ -942,21 +942,39 @@ def _passphrase(c, mnemonic, network):
 
 
 def _set_pin(c, mnemonic, network, passphrase, store):
-    def first(c, pin):
-        def second(c, pin2):
-            if pin2 != pin:
-                return "PINs don't match"
-            c.job("SECURING SEED...",
-                  lambda: c.signer.setup(pin=pin, mnemonic=mnemonic, network=network,
-                                         passphrase=passphrase, store_passphrase=store),
-                  lambda c, info: c.finish(info), lambda c, e: c.fail(e))
+    """With a usable secure chip plugged in, ask first whether to lock the
+    new seed to it: done now, no copy that opens with the PIN alone is ever
+    written to the card (binding later can't promise that)."""
+    def pins(c, use_chip=False):
+        def first(c, pin):
+            def second(c, pin2):
+                if pin2 != pin:
+                    return "PINs don't match"
+                c.job("SECURING SEED...",
+                      lambda: c.signer.setup(pin=pin, mnemonic=mnemonic, network=network,
+                                             passphrase=passphrase, store_passphrase=store,
+                                             use_chip=use_chip),
+                      lambda c, info: c.finish(info), lambda c, e: c.fail(e))
+                return None
+            c.push(SecurePinScreen("SET PIN", second, words=c.words, prompt="REPEAT PIN",
+                                   note="Real PIN screens show these words"))
             return None
-        c.push(SecurePinScreen("SET PIN", second, words=c.words, prompt="REPEAT PIN",
-                               note="Real PIN screens show these words"))
-        return None
 
-    c.push(SecurePinScreen("SET PIN", first, words=c.words, prompt="NEW PIN",
-                           note=PIN_HINT))
+        c.push(SecurePinScreen("SET PIN", first, words=c.words, prompt="NEW PIN",
+                               note=PIN_HINT))
+
+    try:
+        chip = c.signer.chip_status()
+    except Exception:                            # noqa: BLE001 - no chip is the usual case
+        chip = {}
+    if chip.get("state") != "ready":
+        pins(c)
+        return
+    c.push(MenuScreen("SECURE CHIP?", [
+        ("USE THE CHIP", lambda c: pins(c, True)),
+        ("NO CHIP", lambda c: pins(c, False)),
+    ], info=["Found a secure chip. With it,", "a copied SD card is useless.",
+             "Unlocking will need it. Lost", "chip: restore from your words."]))
 
 
 # ============================================================ signing

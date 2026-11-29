@@ -67,7 +67,7 @@ def app(tmp_path, monkeypatch):
     return a
 
 
-def create_wallet(app, pin="1234"):
+def create_wallet(app, pin="1234", use_chip=False):
     enter(app)                                    # CREATE NEW WALLET
     enter(app)                                    # 12 WORDS
     assert isinstance(app.visible, ShowWordsScreen)
@@ -78,6 +78,10 @@ def create_wallet(app, pin="1234"):
     for p in app.visible.positions:
         type_text(app, words[p - 1] + " ")
     enter(app)                                    # NO PASSPHRASE
+    if getattr(app.visible, "title", "") == "SECURE CHIP?":
+        if not use_chip:
+            press(app, "KEY_DOWN")                # NO CHIP
+        enter(app)
     type_text(app, pin)
     enter(app)
     type_text(app, pin)

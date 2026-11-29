@@ -217,3 +217,47 @@ def test_blank_chip_shows_info(app, monkeypatch):  # noqa: F811
     assert isinstance(app.visible, MenuScreen) and app.visible.items[0][0] == "ABOUT BLANK CHIPS"
     with pytest.raises(SignerError):
         app.signer.local.bind_chip(pin="1234")
+
+
+# ------------------------------------------------- chip offered at wallet setup
+def test_new_wallet_locked_to_chip_from_the_start(tmp_path, monkeypatch):
+    monkeypatch.setenv("CZ_SE", "sim")
+    s = Signer(str(tmp_path))
+    s.setup("1111", ABANDON, "signet", use_chip=True)
+    assert s.vault.info()["secure_chip"]
+    s.lock()
+    monkeypatch.setenv("CZ_SE", "none")
+    with pytest.raises(ChipMissing):
+        s.unlock("1111")
+    monkeypatch.setenv("CZ_SE", "sim")
+    assert s.unlock("1111")["fingerprint"] == "73c5da0a"
+
+
+def test_setup_with_chip_needs_one(tmp_path, monkeypatch):
+    monkeypatch.setenv("CZ_SE", "none")
+    s = Signer(str(tmp_path))
+    with pytest.raises(SignerError):
+        s.setup("1111", ABANDON, "signet", use_chip=True)
+    assert not s.vault.exists()                    # nothing written
+
+
+def test_setup_screen_offers_the_chip(app, monkeypatch):  # noqa: F811
+    monkeypatch.setenv("CZ_SE", "sim")
+    app.refresh_hardware()
+    create_wallet(app, pin="1234", use_chip=True)
+    assert app.signer.chip_status()["in_use"]
+    app.refresh_hardware()
+    assert chip_state(app) == "in_use"
+
+
+def test_setup_screen_no_chip_option(app, monkeypatch):  # noqa: F811
+    monkeypatch.setenv("CZ_SE", "sim")
+    app.refresh_hardware()
+    create_wallet(app, pin="1234", use_chip=False)
+    assert not app.signer.chip_status()["in_use"]
+
+
+def test_setup_without_a_chip_asks_nothing(app, monkeypatch):  # noqa: F811
+    monkeypatch.setenv("CZ_SE", "none")
+    create_wallet(app, pin="1234")                 # straight to the PIN, as before
+    assert not app.signer.chip_status()["in_use"]

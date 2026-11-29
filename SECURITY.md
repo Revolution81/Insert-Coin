@@ -50,7 +50,10 @@ signer's folder.
 **The seed at rest** (`core/vault.py`): AES-256-GCM, key from Argon2id
 (64 MiB, 3 passes) over the PIN. With the secure chip bound
 (`core/hw/atecc.py`), the key also mixes in an ECDH the chip computes on a
-point derived from the PIN, so every guess needs that physical chip. The
+point derived from the PIN, so every guess needs that physical chip. Bind
+it when the wallet is made (setup asks when a chip is plugged in, 0.8.56):
+binding later re-encrypts the file, but an SD card can keep the old,
+PIN-only copy in remapped blocks. The
 file has two identical-looking slots (real seed, and decoy or random), so it
 never shows whether a duress PIN exists. The try counter is written before
 each attempt; at the limit the vault is wiped.

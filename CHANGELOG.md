@@ -6,6 +6,13 @@ Newest first. Version numbers follow `core/version.py`; every release is signed 
 
 Not in an image or update yet; the next release carries all of it.
 
+- **New wallets can use the secure chip from the start** (0.8.56). With a
+  usable chip plugged in, setup asks SECURE CHIP? (USE THE CHIP / NO CHIP)
+  before the PIN. Chosen, the seed is written locked to the chip the first
+  time, so the card never holds a copy that opens with the PIN alone
+  (binding later from HARDWARE re-encrypts, but the SD card may keep the
+  old copy in remapped blocks). Without a chip, setup asks nothing new.
+
 - **A PayJoin receiver answering with JSON that isn't an object**
   (`"no"`, `[1]`) crashed the error message; found by the fuzzer's 20,000
   rounds (0.8.55). The other rounds, the menu crawler and the memory-leak

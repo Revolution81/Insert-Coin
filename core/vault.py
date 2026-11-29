@@ -255,7 +255,9 @@ class Vault:
 
     # ----------------------------------------------------------- create
     def create(self, pin: str, mnemonic: str, network: str, passphrase: str | None = None,
-               max_tries: int = DEFAULT_MAX_TRIES) -> None:
+               max_tries: int = DEFAULT_MAX_TRIES, chip_slot: int | None = None) -> None:
+        """chip_slot: lock the seed to the secure chip from the start (its
+        key slot), so no copy that opens with the PIN alone ever exists."""
         if len(pin) < 4:
             raise VaultError("PIN must be at least 4 characters")
         os.makedirs(self.dir, mode=0o700, exist_ok=True)
@@ -266,6 +268,13 @@ class Vault:
                 "slots": [_random_slot(), _random_slot()],
                 "w": _b64(secrets.token_bytes(32)),  # wipe PIN tag: noise until one is set
                 "g": _b64(secrets.token_bytes(32))}  # game PIN tag: the same
+        if chip_slot is not None:
+            import hashlib
+            chip, _ = self.chip_factory() if self.chip_factory else (None, {})
+            if chip is None:
+                raise ChipMissing("the secure chip isn't connected")
+            body["se"] = {"slot": chip_slot,
+                          "serial": hashlib.sha256(chip.serial()).hexdigest()[:16]}
         slot = secrets.randbelow(2)                   # real seed's slot is random
         key = self._key(pin, body)
         body["slots"][slot] = self._seal(key, body, slot,

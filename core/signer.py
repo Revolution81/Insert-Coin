@@ -157,7 +157,8 @@ class Signer:
         return st
 
     def setup(self, pin: str, mnemonic: str, network: str, passphrase: str = "",
-              store_passphrase: bool = False, max_tries: int = 10) -> dict:
+              store_passphrase: bool = False, max_tries: int = 10,
+              use_chip: bool = False) -> dict:
         if self.vault.exists():
             raise SignerError("a seed already exists; wipe first")
         if network not in NETWORKS:
@@ -172,8 +173,15 @@ class Signer:
             mnemonic = seedlib.normalize(mnemonic)
             if not seedlib.is_valid(mnemonic):
                 raise SignerError("invalid mnemonic")
+        chip_slot = None
+        if use_chip:
+            from .hw.atecc import open_chip
+            _, st = open_chip()
+            if st.get("state") != "ready":
+                raise SignerError("no usable secure chip found")
+            chip_slot = st["slot"]
         self.vault.create(pin, mnemonic, network,
-                          passphrase if store_passphrase else None, max_tries)
+                          passphrase if store_passphrase else None, max_tries, chip_slot)
         return self._open(self.vault.unlock(pin), passphrase)
 
     def unlock(self, pin: str, passphrase: str | None = None) -> dict:
