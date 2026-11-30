@@ -2,9 +2,13 @@
 
 Newest first. Version numbers follow `core/version.py`; every release is signed (see `tools/release.py`).
 
-## Unreleased: the toolbox
+## 0.9.0: first public beta
 
-Not in an image or update yet; the next release carries all of it.
+The first release meant for people other than the developer: a wallet
+image and everything since 0.8.27 below (0.8.28 to 0.8.59 were test builds
+on one device). **Beta: no outside security review yet. Small amounts
+only.** What has and hasn't been tried on a real Cardputer Zero is listed
+in the release notes.
 
 - **LOCK IF PULLED** (0.8.59, confirmed on the device; HARDWARE › M5 SECURE
   CHIP, on by default):
