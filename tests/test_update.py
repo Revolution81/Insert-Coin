@@ -196,29 +196,29 @@ def test_update_screen(app, tmp_path, key, monkeypatch):  # noqa: F811
     monkeypatch.setattr(update, "load_keys", lambda path=None: real_load(str(keys)))
     sd = tmp_path / "sd"
     sd.mkdir()
-    for version in ("0.9.0", "0.1.0"):
+    for version in ("99.0.0", "0.1.0"):
         p = release(tmp_path, key, version)
         shutil.copy(p, sd)
         shutil.copy(p + ".sig", sd)
     real_find = update.find
     monkeypatch.setattr(update, "find", lambda dirs=None: real_find(str(sd)))
     calls = []
-    monkeypatch.setattr(update, "run_helper", lambda p: calls.append(p) or "installed 0.9.0")
+    monkeypatch.setattr(update, "run_helper", lambda p: calls.append(p) or "installed 99.0.0")
     open_update(app)
     assert isinstance(app.visible, MenuScreen) and app.visible.title == "UPDATES"
     states = {it[0]: it[2] for it in app.visible.items}
-    assert states == {"VERSION 0.1.0": "REFUSED", "VERSION 0.9.0": "SIGNED"}
+    assert states == {"VERSION 0.1.0": "REFUSED", "VERSION 99.0.0": "SIGNED"}
     app.render(0)
     enter(app)                                       # 0.1.0: refused, tells why
     assert isinstance(app.visible, MessageScreen) and "newer" in " ".join(app.visible.lines)
     enter(app)
     app.visible.sel = 1
     enter(app)
-    assert app.visible.title == "UPDATE TO 0.9.0?"
+    assert app.visible.title == "UPDATE TO 99.0.0?"
     app.render(0)
     press(app, "KEY_Z")
     enter(app)
-    assert app.visible.title == "UPDATED" and calls == [str(sd / "Insert-Coin-Update-0.9.0.tar.gz")]
+    assert app.visible.title == "UPDATED" and calls == [str(sd / "Insert-Coin-Update-99.0.0.tar.gz")]
 
 
 def test_update_without_keys(app, monkeypatch):  # noqa: F811

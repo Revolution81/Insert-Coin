@@ -21,7 +21,7 @@ Insert Coin and runs nothing else.
    Imager (*Use custom*). This erases the card.
 4. Card in, power on: INSERT COIN, press OK, make or restore a wallet.
 
-SHA-256: `SHA256_HERE`
+SHA-256: `84d38ca45a983347649d879c9c374679e14e89529862d166ec21c55e46f4c3d0`
 
 The [instruction booklet](https://github.com/Revolution81/Insert-Coin/blob/main/docs/Insert-Coin-Instruction-Booklet.pdf)
 covers every screen.
