@@ -98,7 +98,7 @@ def hardware_menu(app):
             ("RESCAN", rescan),
         ]
 
-    app.push(MenuScreen("HARDWARE", rows, info=["GROVE = side, GPIO = top.", "Swap units, then Fn+R."]))
+    app.push(MenuScreen("HARDWARE", rows, info=["GROVE = side, GPIO = top.", "Swap units, then hold Tab."]))
 
 
 # screens about one unit: closed when that unit comes or goes, since what

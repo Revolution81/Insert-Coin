@@ -2,6 +2,16 @@
 
 Newest first. Version numbers follow `core/version.py`; every release is signed (see `tools/release.py`).
 
+## 0.9.1
+
+- **Hold Tab for RESCAN** (not yet tried on the device): hold Tab for a
+  second on any of the app's screens, typing too, to look for add-ons again.
+  Easier to find than Fn+R, which still works. A quick tap is still Tab, but
+  it now acts when the key comes up rather than when it goes down, so a
+  hold never first fills in a word or shows a PIN. On the signer's own
+  screens (PIN entry) a long Tab is just Tab. HARDWARE, the booklet and the
+  site say "hold Tab".
+
 ## 0.9.0: first public beta
 
 The first release meant for people other than the developer: a wallet

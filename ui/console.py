@@ -66,7 +66,7 @@ class Console:
                  idle_s: float = 180):
         self.signer = signer              # the real Signer (wrapped in a lock)
         self.words = words                # security words, shown on PIN screens
-        self.tr = Translator(Mode.MENU)
+        self.tr = Translator(Mode.MENU, hold_rescan=False)   # no add-on scan here
         self.stack: list[Screen] = []
         self.sync_jobs = sync_jobs
         self.idle_s = idle_s              # a prompt left alone this long cancels itself

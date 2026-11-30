@@ -861,6 +861,9 @@ class App:
         poll = getattr(self.top, "poll", None) if self.stack else None
         if poll and poll(self):
             changed = True
+        if self.tr.tick():                 # Tab held long enough: RESCAN now
+            self.rescan_anywhere()
+            changed = True
         return changed
 
     # ----------------------------------------------------------- network
@@ -1090,7 +1093,7 @@ class App:
                 "TOP: " + top.get(self.hw.get("ext"), "NOTHING")]
 
     def rescan_anywhere(self) -> None:
-        """Fn+R: RESCAN from any of the app's screens (not the signer's,
+        """Hold Tab or Fn+R: RESCAN from any of the app's screens (not the signer's,
         which keep every key from the app). The same safe scan as HARDWARE ›
         RESCAN: the fingerprint question first, I2C only if nothing answers."""
         if not self.stack or isinstance(self.top, BusyScreen) or \

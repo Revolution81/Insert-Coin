@@ -11,7 +11,9 @@ MENU (default)
     HOME button     home screen (ESC on a PC keyboard)
     other letters   hotkeys (e.g. S = send, R = receive)
     fn + L / M      page up / page down in long lists
-    fn + R          RESCAN for add-ons (any of the app's screens, typing too)
+    hold TAB (1 s)  RESCAN for add-ons (any of the app's screens, typing too);
+                    a quick tap is still TAB, sent when the key comes up
+    fn + R          RESCAN too
 
 TEXT (passphrase, labels, Wi-Fi password)
     every key types; shift and sym give capitals and the printed symbols
@@ -51,7 +53,7 @@ class Kind(enum.Enum):
     SUBMIT = "submit"
     CANCEL = "cancel"
     VOLUME = "volume"    # value: "+", "-" or "mute" (Fn+D, Fn+S, Fn+A)
-    RESCAN = "rescan"    # Fn+R, any screen: look for add-ons again
+    RESCAN = "rescan"    # hold Tab or Fn+R, any screen: look for add-ons again
 
 
 @dataclass(frozen=True)
@@ -77,6 +79,7 @@ KEY_OK = {"KEY_ENTER", "KEY_KPENTER", "KEY_OK"}
 KEY_DEL = {"KEY_BACKSPACE"}
 KEY_ESC = {"KEY_ESC", "KEY_HOMEPAGE"}
 KEY_TAB = {"KEY_TAB"}
+TAB_HOLD_S = 1.0      # hold Tab this long for RESCAN; shorter is a plain Tab
 
 # Menu arrows: the inverted T printed on the keys.
 MENU_ARROWS = {"KEY_F": "UP", "KEY_Z": "LEFT", "KEY_X": "DOWN", "KEY_C": "RIGHT"}
@@ -170,8 +173,11 @@ MODIFIERS = {"shift": KEY_SHIFT, "fn": KEY_FN, "sym": KEY_SYM,
 class Translator:
     """Turns raw key presses into wallet events for the current mode."""
 
-    def __init__(self, mode: Mode = Mode.MENU):
+    def __init__(self, mode: Mode = Mode.MENU, hold_rescan: bool = True):
         self.mode = mode
+        self.hold_rescan = hold_rescan    # False: a long Tab is still just Tab
+        self._tab_down = 0.0              # when Tab went down (0: it's up)
+        self._tab_done = False            # this hold already gave its RESCAN
         self.held: set[str] = set()       # modifiers physically down
         self.armed: set[str] = set()      # tapped modifiers, for the next key
         self._used_while_held: set[str] = set()
@@ -187,6 +193,7 @@ class Translator:
         self.held.clear()
         self.armed.clear()
         self._used_while_held.clear()
+        self._tab_down, self._tab_done = 0.0, False
 
     # value: 1 = press, 0 = release, 2 = auto-repeat (evdev convention)
     def feed(self, name: str, value: int) -> list[Event]:
@@ -212,6 +219,8 @@ class Translator:
                     # a tap: toggle it armed for the next key
                     self.armed ^= {mod}
             return []
+        if name in KEY_TAB:
+            return self._tab(value)
         if value == 0:
             return []
 
@@ -232,6 +241,36 @@ class Translator:
             return self._menu(name, active, repeat)
         return self._text(name, active, repeat)
 
+    # ------------------------------------------------------------------ tab
+    def _tab(self, value: int) -> list[Event]:
+        """Tab acts when it comes up: a tap is TAB, a hold of TAB_HOLD_S is
+        RESCAN. Acting on release means a hold never first fills in a word
+        or shows a PIN. Same in menus and typing."""
+        now = time.monotonic()
+        if value == 1:
+            self._used_while_held |= self.held
+            self.armed.clear()
+            self._tab_down, self._tab_done = now, False
+            return []
+        if value == 2:
+            return self.tick()
+        down, done = self._tab_down, self._tab_done
+        self._tab_down, self._tab_done = 0.0, False
+        if not down or done:
+            return []        # no press seen (keyboard handed over), or RESCAN sent
+        if self.hold_rescan and now - down >= TAB_HOLD_S:
+            return [Event(Kind.RESCAN)]
+        return [Event(Kind.TAB)]
+
+    def tick(self) -> list[Event]:
+        """Call often: RESCAN as soon as Tab has been held long enough,
+        without waiting for it to come up (the keyboard may not auto-repeat)."""
+        if (self.hold_rescan and self._tab_down and not self._tab_done
+                and time.monotonic() - self._tab_down >= TAB_HOLD_S):
+            self._tab_done = True
+            return [Event(Kind.RESCAN)]
+        return []
+
     # ----------------------------------------------------------------- menu
     def _menu(self, name, active, repeat):
         if name in MENU_ARROWS and "fn" not in active:
@@ -249,8 +288,6 @@ class Translator:
             return [Event(Kind.BACK)]
         if name in KEY_ESC:
             return [Event(Kind.HOME)]
-        if name in KEY_TAB:
-            return [Event(Kind.TAB)]
         if name in LETTERS:
             return [Event(Kind.HOTKEY, LETTERS[name].upper())]
         if name in DIGITS:
@@ -271,8 +308,6 @@ class Translator:
             return [] if repeat else [Event(Kind.SUBMIT)]
         if name in KEY_ESC:
             return [] if repeat else [Event(Kind.CANCEL)]
-        if name in KEY_TAB:
-            return [] if repeat else [Event(Kind.TAB)]   # screens use it to show/hide
         if name.startswith(CHR):
             return [] if repeat else [Event(Kind.CHAR, name[len(CHR):])]
         if "fn" in active:
