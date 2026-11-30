@@ -44,11 +44,16 @@ Also verified 11-17: your own Electrum server set by scanning its QR
 
 ## Where testing stands
 
-Ticked boxes below were confirmed on the device, run by hand over SSH. Not
-yet tried on hardware: the wallet image, the PIN timing and power-cut tests, animated
-PSBTs from Sparrow, the Savings account refusal online, card backup, SHARE
-FILES, printing, the wipe PIN, countdown and spending policy, and **every
-add-on** (secure chip, fingerprint, NFC Cap). Still to check from the first
+Ticked boxes below were confirmed on the device. Since then (to 0.9.0) also
+confirmed: the wallet image boots and runs, signed updates through SETUP ›
+UPDATE (used for every test build since 0.8.25), and M5's secure chip on the
+side port (start-up with it plugged in, new wallets locked to it, unlocking,
+unplug and replug, LOCK IF PULLED, Fn+R, HARDWARE following the port). The
+fingerprint sensor and the NFC Cap are detected, but enrolling, quick unlock
+and reading cards aren't confirmed. Not yet tried on hardware: the PIN timing
+and power-cut tests, animated PSBTs from Sparrow, the Savings account
+refusal online, card backup, SHARE FILES, printing, the wipe PIN, countdown
+and spending policy, the NFC Unit, the blank chip, SATSCARD / TAPSIGNER. Still to check from the first
 session: the fanfare's first note since the lead-in fix, sym typing inside
 the wallet, `free -m` while running.
 
@@ -165,7 +170,9 @@ missing, we change the boot config and reboot.
       got no answer, and back to UART within half a second of anything
       leaving it; the signer relays to address 0x50 alone
       (core/hw/unit_relay.py), the app never opens the keyboard's bus.
-- [ ] **M5 secure chip (Unit ID) on the side port:** RESCAN, then
+- [x] **M5 secure chip (Unit ID) on the side port:** *Done (0.8.55 to 0.8.59):
+      found at start and by Fn+R, new wallet locked to it, unlock, unplug /
+      replug, LOCK IF PULLED.* RESCAN, then
       HARDWARE › M5 SECURE CHIP says GROVE. On a Grove hub with the NFC
       Unit, both are found. Pull it out: the boot log
       says `side port: chip gone, back to UART` within half a second. **Blank chip on the GPIO header (pins 3/1):** with
@@ -202,8 +209,9 @@ missing, we change the boot config and reboot.
       `czwallet-backup/`.
 - [ ] WIPE DEVICE, restore from your words: it offers the card backup, and
       your accounts come back.
-- [ ] UPDATE with a signed release on the SD card installs and reboots into the
-      new version; an unsigned one is refused.
+- [x] UPDATE with a signed release on the SD card installs and reboots into the
+      new version; an unsigned one is refused. *Signed updates done, every
+      test build since 0.8.25; the refusal is covered by tests only.*
 
 ## 11. Leave it running
 
