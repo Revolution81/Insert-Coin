@@ -64,6 +64,7 @@ class App:
         self._results: queue.Queue = queue.Queue()
         self._posted: queue.Queue = queue.Queue()
         self._sync_thread: threading.Thread | None = None
+        self._sync_now = False             # set to cut the wait before the next sync
         self.syncing = False
         self.net_error = ""
         self._fees: tuple[float, dict] | None = None
@@ -907,11 +908,24 @@ class App:
         now = time.monotonic()
         if now - getattr(self, "_lan_at", -99) > 2:
             self._lan_at = now
+            was = getattr(self, "_lan", None)
             try:
                 self._lan = radios.wired_link()
             except Exception:  # noqa: BLE001
                 self._lan = None
+            if was and not self._lan:
+                self.cable_pulled()
         return getattr(self, "_lan", None)
+
+    def cable_pulled(self) -> None:
+        """The network cable just came out. The server connection went
+        through it, but nothing notices until the next sync fails (up to a
+        minute), and meanwhile the status bar showed a connected Wi-Fi icon.
+        Drop the connection now and try again at once, over Wi-Fi if it's
+        joined: the icon is grey until that works."""
+        if self.wallet and self.wallet.connected:
+            self.wallet.disconnect()
+        self._sync_now = True
 
     def wifi_joined(self, ssid: str | None) -> None:
         self._wifi_ssid, self._wifi_at = ssid, time.monotonic()
@@ -951,10 +965,13 @@ class App:
 
     def _sync_loop(self):
         while self.wallet and self.online:
+            self._sync_now = False
             self._sync_once()
             for _ in range(SYNC_EVERY_S):
                 if not self.online:
                     return
+                if self._sync_now:         # the cable came out: reconnect now
+                    break
                 time.sleep(1)
 
     def refresh_balance(self):

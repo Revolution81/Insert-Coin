@@ -58,3 +58,72 @@ def test_radio_helper_takes_every_wired_interface_down():
     assert "eth0" not in src.split("case")[1]                # no fixed name
     assert 'for n in $(wired); do ip link set "$n" down' in src
     assert subprocess.run(["sh", "-n", os.path.join(here, "..", "deploy", "cz-radio")]).returncode == 0
+
+
+class _Wallet:
+    """Just the connection part of a wallet."""
+    def __init__(self, client=None):
+        self._client = client
+
+    @property
+    def connected(self):
+        return self._client is not None
+
+    def disconnect(self):
+        if self._client:
+            self._client.close()
+        self._client = None
+
+
+def test_pulling_the_cable_drops_the_server_connection_at_once(app, monkeypatch):  # noqa: F811
+    """Seen on the device: with the cable pulled out, the status bar showed
+    a connected Wi-Fi icon until the next sync failed, up to a minute later.
+    Now the connection is dropped at once (grey) and retried straight away."""
+    closed = []
+
+    class Client:
+        def close(self):
+            closed.append(1)
+    monkeypatch.setenv("CZ_SIM_LAN", "eth0")
+    app._lan_at = -99
+    assert app.lan_name() == "eth0"
+    monkeypatch.setattr(app, "wallet", _Wallet(Client()))
+    app._sync_now = False
+    assert app.wallet.connected
+    app.lan_name()                                  # within 2 s: not re-read
+    assert app.wallet.connected
+    monkeypatch.setenv("CZ_SIM_LAN", "")
+    app._lan_at = -99
+    assert app.lan_name() is None
+    assert not app.wallet.connected and closed == [1]
+    assert app._sync_now                            # the sync loop retries now
+
+
+def test_no_cable_before_or_after_changes_nothing(app, monkeypatch):  # noqa: F811
+    monkeypatch.setenv("CZ_SIM_LAN", "")
+    app._lan_at = -99
+    app.lan_name()
+    sentinel = object()
+    monkeypatch.setattr(app, "wallet", _Wallet(sentinel))
+    app._lan_at = -99
+    app.lan_name()
+    assert app.wallet._client is sentinel           # Wi-Fi's connection is left alone
+
+
+def test_sync_loop_wakes_early_when_asked(app, monkeypatch):  # noqa: F811
+    import app as appmod
+    calls, sleeps = [], []
+    monkeypatch.setattr(app, "wallet", _Wallet())
+    state = {"online": True}
+    monkeypatch.setattr(type(app), "online", property(lambda self: state["online"]))
+
+    def once():
+        calls.append(1)
+        if len(calls) == 1:
+            app._sync_now = True                    # cable pulled during the first sync
+        else:
+            state["online"] = False
+    monkeypatch.setattr(app, "_sync_once", once)
+    monkeypatch.setattr(appmod.time, "sleep", lambda s: sleeps.append(s))
+    app._sync_loop()
+    assert len(calls) == 2 and sleeps == []         # no 60 s wait in between

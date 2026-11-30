@@ -11,6 +11,13 @@ Newest first. Version numbers follow `core/version.py`; every release is signed 
   hold never first fills in a word or shows a PIN. On the signer's own
   screens (PIN entry) a long Tab is just Tab. HARDWARE, the booklet and the
   site say "hold Tab".
+- **Pulling the network cable** (seen on the device, fix not yet tried):
+  the status bar switched from the cable icon to a *connected* Wi-Fi icon
+  for up to a minute, then went grey. The server connection had gone
+  through the cable, but nothing noticed it was dead until the next sync
+  failed. Now the connection is dropped the moment the cable comes out
+  (grey icon) and the wallet tries again at once, over Wi-Fi if it's
+  joined.
 
 ## 0.9.0: first public beta
 
