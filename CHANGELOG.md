@@ -6,7 +6,8 @@ Newest first. Version numbers follow `core/version.py`; every release is signed 
 
 Not in an image or update yet; the next release carries all of it.
 
-- **LOCK IF PULLED** (0.8.59, HARDWARE › M5 SECURE CHIP, on by default):
+- **LOCK IF PULLED** (0.8.59, confirmed on the device; HARDWARE › M5 SECURE
+  CHIP, on by default):
   pulling the seed's chip out of the side port locks an open wallet at
   once, like taking a key out (CHIP PULLED OUT: LOCKED). Unlocking then
   needs the chip back in, and the PIN. Before, the seed stayed in the
