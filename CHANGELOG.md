@@ -6,6 +6,19 @@ Newest first. Version numbers follow `core/version.py`; every release is signed 
 
 Not in an image or update yet; the next release carries all of it.
 
+- **Fn+R rescans from any screen** (0.8.58): the same safe scan as
+  HARDWARE › RESCAN (the fingerprint question first, I2C only if nothing
+  answers), from any of the app's screens, while typing too. A note along
+  the bottom then says what's on each port (SIDE: M5 CHIP / TOP: NOTHING).
+  Not on the signer's own screens (PIN, seed words), which keep every key
+  from the app; the chip the seed needs is found by itself there (0.8.57).
+  M5's keyboard driver reports Fn as its own key: Fn+R is recognised that
+  way and as a held modifier. If it does nothing on the device, a test
+  card's boot log shows what Fn+R sends.
+- **Notes when add-ons come and go** (0.8.58): M5 CHIP UNPLUGGED,
+  FINGERPRINT FOUND, SECURE CHIP FOUND, for 3 seconds at the bottom of the
+  screen, so you know what the side port did without opening HARDWARE.
+  Booklet: fn+R on the controls page and in the POWER-UPS swap box.
 - **The seed's chip can be unplugged and plugged back in** (0.8.57). Seen
   on the device: with the M5 chip pulled out and the wallet locked, the PIN
   said "Secure chip not connected" even after the chip went back in, until

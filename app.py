@@ -52,6 +52,8 @@ class App:
         from ui import sound
         sound.set_volume(self.settings.volume)
         self.osd_until = 0.0                # the volume pop-up (ui/osd.py)
+        self.toast_lines: list[str] = []    # the add-on note (ui/osd.py: toast)
+        self.toast_until = 0.0
         self.signer = signer or SignerClient()
         self.tr = Translator(Mode.MENU)
         self.stack: list[Screen] = []
@@ -311,7 +313,11 @@ class App:
                 gone = self.nfc if "nfc" in units else None
                 chips = self._chips()
 
+                names = {"chip": "M5 CHIP", "nfc": "NFC UNIT"}
+
                 def lost(app):
+                    app.toast(" + ".join(names.get(u, u.upper()) for u in units) + " UNPLUGGED",
+                              "Side port back on serial")
                     app.hw["grove"] = None
                     app.hw["grove_units"] = []
                     app.hw["chip"] = chips
@@ -344,6 +350,7 @@ class App:
 
                 def found(app):
                     app.finger, app.hw["finger"], app.hw["grove"] = f, st, "finger"
+                    app.toast("FINGERPRINT FOUND", "On the side port")
                 self.post(found)
         finally:
             lock.release()
@@ -377,6 +384,7 @@ class App:
         print("hardware: side port: the seed's chip is back", file=sys.stderr, flush=True)
 
         def back(app):
+            app.toast("SECURE CHIP FOUND", "Your PIN works again")
             app.hw["chip"] = chips
             app.hw["grove"] = "chip"
             app.hw["grove_units"] = ["chip"]
@@ -1002,6 +1010,9 @@ class App:
             if ev.kind is Kind.VOLUME:
                 self.change_volume(ev.value)
                 continue
+            if ev.kind is Kind.RESCAN:
+                self.rescan_anywhere()
+                continue
             self.menu_sound(ev)
             self.top.handle(ev, self)
 
@@ -1024,6 +1035,35 @@ class App:
         from ui import osd
         self.osd_until = time.monotonic() + osd.SHOW_S
 
+    # --------------------------------------------- add-ons, from any screen
+    def toast(self, *lines: str) -> None:
+        from ui import osd
+        self.toast_lines = list(lines)
+        self.toast_until = time.monotonic() + osd.TOAST_S
+
+    def addon_summary(self) -> list[str]:
+        side = {"finger": "FINGERPRINT", "chip": "M5 CHIP", "nfc": "NFC UNIT"}
+        top = {"cap": "NFC CAP", "chip": "SECURE CHIP"}
+        units = self.hw.get("grove_units") or ([self.hw["grove"]] if self.hw.get("grove") else [])
+        return ["SIDE: " + (" + ".join(side.get(u, str(u).upper()) for u in units) or "NOTHING"),
+                "TOP: " + top.get(self.hw.get("ext"), "NOTHING")]
+
+    def rescan_anywhere(self) -> None:
+        """Fn+R: RESCAN from any of the app's screens (not the signer's,
+        which keep every key from the app). The same safe scan as HARDWARE ›
+        RESCAN: the fingerprint question first, I2C only if nothing answers."""
+        if not self.stack or isinstance(self.top, BusyScreen) or \
+                getattr(self.top, "raw_key", None) is not None:
+            return
+
+        def done(app, _):
+            if getattr(app.top, "title", "") == "HARDWARE":      # reopen it, up to date
+                from ui.hardware_flow import hardware_menu
+                app.pop()
+                hardware_menu(app)
+            app.toast(*app.addon_summary())
+        self.job("SCANNING...", self.refresh_hardware, done)
+
     def menu_sound(self, ev):
         """The menu boop (SETUP › SOUND). Only for the app's own screens: the
         signer's (PIN, seed words) stay silent, and so does the title, which
@@ -1042,6 +1082,9 @@ class App:
 
     def render(self, frame: int):
         img = self.top.render(self, frame)
+        if time.monotonic() < self.toast_until and self.toast_lines:
+            from ui import osd
+            img = osd.toast(img, self.toast_lines)
         if time.monotonic() < self.osd_until:
             from ui import osd, sound
             img = osd.draw(img, sound.volume(), not self.settings.sound)

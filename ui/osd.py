@@ -39,3 +39,22 @@ def draw(img: Image.Image, steps: int, muted: bool, total: int = 10) -> Image.Im
         col = t.PAL["gold"] if on else (40, 52, 110)
         d.rectangle((bx + i * (seg + gap), by, bx + i * (seg + gap) + seg - 1, by + 12), fill=col)
     return img
+
+
+TOAST_S = 3.0
+
+
+def toast(img: Image.Image, lines: list[str]) -> Image.Image:
+    """A short note along the bottom: what RESCAN found, or a unit that came
+    or went on its own (one or two lines)."""
+    img = img.copy()
+    d = ImageDraw.Draw(img)
+    d.fontmode = "1"
+    lines = [str(x)[:30] for x in lines[:2]]
+    h = 10 + 16 * len(lines)
+    x0, y0, x1 = 8, t.H - h - 6, t.W - 8
+    d.rectangle((x0 + 3, y0 + 3, x1 + 3, y0 + h + 3), fill=(0, 0, 0))             # shadow
+    d.rectangle((x0, y0, x1, y0 + h), fill=(14, 22, 64), outline=t.PAL["white"], width=2)
+    for i, line in enumerate(lines):
+        t.text(d, (x0 + 10, y0 + 6 + 16 * i), line, t.BODY, "white")
+    return img

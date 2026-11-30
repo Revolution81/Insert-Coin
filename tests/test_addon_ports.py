@@ -559,3 +559,17 @@ def test_fingerprint_answering_wins_over_the_wanted_chip(app, monkeypatch):  # n
     app._side_probed = 0.0
     app._side_check()
     assert "i2c" not in st["switched"]               # a sensor that answers is never put on I2C
+
+
+def test_unplugged_and_found_notes(app, monkeypatch):  # noqa: F811
+    st = _watch(app, monkeypatch, "i2c", present=False)
+    app.hw["grove"], app.hw["grove_units"] = "chip", ["chip"]
+    app._side_check()
+    app.pump()
+    assert app.toast_lines[0] == "M5 CHIP UNPLUGGED"
+    there = {"yes": True}
+    _wanted(app, monkeypatch, st, there)
+    app._side_probed = 0.0
+    app._side_check()
+    app.pump()
+    assert app.toast_lines[0] == "SECURE CHIP FOUND"

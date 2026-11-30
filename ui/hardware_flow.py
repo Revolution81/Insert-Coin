@@ -94,7 +94,7 @@ def hardware_menu(app):
         ("FINGERPRINT", finger_menu, fl, fc),
         ("NFC", _nfc_info, *nfc_label(app)),
         ("RESCAN", rescan),
-    ], info=["GROVE = side, GPIO = top.", "Swap units, then RESCAN."]))
+    ], info=["GROVE = side, GPIO = top.", "Swap units, then Fn+R."]))
 
 
 def nfc_label(app) -> tuple[str, str]:

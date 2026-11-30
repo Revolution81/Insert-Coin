@@ -11,6 +11,7 @@ MENU (default)
     HOME button     home screen (ESC on a PC keyboard)
     other letters   hotkeys (e.g. S = send, R = receive)
     fn + L / M      page up / page down in long lists
+    fn + R          RESCAN for add-ons (any of the app's screens, typing too)
 
 TEXT (passphrase, labels, Wi-Fi password)
     every key types; shift and sym give capitals and the printed symbols
@@ -28,6 +29,7 @@ from __future__ import annotations
 
 import enum
 import os
+import time
 from dataclasses import dataclass
 
 
@@ -49,6 +51,7 @@ class Kind(enum.Enum):
     SUBMIT = "submit"
     CANCEL = "cancel"
     VOLUME = "volume"    # value: "+", "-" or "mute" (Fn+D, Fn+S, Fn+A)
+    RESCAN = "rescan"    # Fn+R, any screen: look for add-ons again
 
 
 @dataclass(frozen=True)
@@ -172,6 +175,7 @@ class Translator:
         self.held: set[str] = set()       # modifiers physically down
         self.armed: set[str] = set()      # tapped modifiers, for the next key
         self._used_while_held: set[str] = set()
+        self._drv_fn = 0.0                # when M5's driver last sent Fn down
 
     def set_mode(self, mode: Mode) -> None:
         self.mode = mode
@@ -189,8 +193,14 @@ class Translator:
         if name in FN_DRIVER_KEYS:
             # The Fn key as M5Stack's driver reports it. The driver applies
             # the Fn layer itself (Fn+A/S/D arrive as KEY_MUTE/VOLUMEDOWN/UP),
-            # so the key alone means nothing here.
+            # so the key alone means nothing here; it's only remembered for
+            # Fn+R, and only until the next key or 3 s (a missing release
+            # can't leave it stuck).
+            self._drv_fn = time.monotonic() if value == 1 else 0.0
             return []
+        drv_fn = value == 1 and time.monotonic() - self._drv_fn < 3.0
+        if value == 1 and not self._modifier_of(name):
+            self._drv_fn = 0.0
         mod = self._modifier_of(name)
         if mod:
             if value == 1:
@@ -212,6 +222,8 @@ class Translator:
         repeat = value == 2
 
         fn = "fn" in active           # Fn held as a modifier (simulator / USB keyboards)
+        if name == "KEY_R" and (fn or drv_fn):
+            return [] if repeat else [Event(Kind.RESCAN)]   # same in menus and typing
         vol = VOLUME_KEYS.get(name) or (FN_VOLUME.get(name) if fn else None)
         if vol:                       # same in menus and while typing
             return [] if repeat and vol == "mute" else [Event(Kind.VOLUME, vol)]
