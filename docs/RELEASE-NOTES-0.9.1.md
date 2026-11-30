@@ -1,4 +1,4 @@
-# Insert Coin 0.9.0: first public beta
+# Insert Coin 0.9.1: first public beta
 
 A Bitcoin wallet for the **M5Stack Cardputer Zero**: it starts with every radio
 off, and only the signer, in its own locked-down process, ever touches your
@@ -13,15 +13,15 @@ Insert Coin and runs nothing else.
 
 ## Install
 
-1. Download `Insert-Coin-Savings-0.9.0-cardputerzero.img.xz` (about 1.5 GB).
+1. Download `Insert-Coin-Savings-0.9.1-cardputerzero.img.xz` (about 1.5 GB).
 2. **Check its SHA-256** against the one below (and the `.sha256` file):
-   - Windows: `certutil -hashfile Insert-Coin-Savings-0.9.0-cardputerzero.img.xz SHA256`
-   - macOS / Linux: `shasum -a 256 Insert-Coin-Savings-0.9.0-cardputerzero.img.xz`
+   - Windows: `certutil -hashfile Insert-Coin-Savings-0.9.1-cardputerzero.img.xz SHA256`
+   - macOS / Linux: `shasum -a 256 Insert-Coin-Savings-0.9.1-cardputerzero.img.xz`
 3. Burn it to a microSD card (8 GB or more) with M5 Imager or Raspberry Pi
    Imager (*Use custom*). This erases the card.
 4. Card in, power on: INSERT COIN, press OK, make or restore a wallet.
 
-SHA-256: `84d38ca45a983347649d879c9c374679e14e89529862d166ec21c55e46f4c3d0`
+SHA-256: `SHA_HERE`
 
 The [instruction booklet](https://github.com/Revolution81/Insert-Coin/blob/main/docs/Insert-Coin-Instruction-Booklet.pdf)
 covers every screen.
@@ -43,7 +43,8 @@ the source.
 - **Unit Fingerprint2** in the side port: quick unlock (ADVANCED).
 - **Cap CC1101 & NFC** on the top header, or the **NFC Unit** in the side
   port: SATSCARD and TAPSIGNER cards.
-- Swap side-port add-ons with the power off, then Fn+R (RESCAN). Never
+- Swap side-port add-ons with the power off, then hold Tab for a second
+  (RESCAN; Fn+R works too). Never
   put a fingerprint sensor on a Grove hub, and leave the Cap's own Grove
   port empty.
 
@@ -57,6 +58,7 @@ the source.
 - Signed updates through SETUP › UPDATE.
 - M5's secure chip in the side port: making a wallet locked to it,
   unlocking, unplugging and plugging it back in, LOCK IF PULLED, Fn+R.
+- The network cable (Online mode).
 - The Spending edition from M5Stack's launcher.
 - The fingerprint sensor and the NFC Cap are **detected**; using them
   (enrolling a finger, quick unlock, reading a card) is not confirmed yet.
@@ -67,24 +69,15 @@ SATSCARD and TAPSIGNER cards, the NFC Unit, fingerprint quick unlock, the
 blank chip, animated PSBTs from Sparrow, the Savings account's refusal to
 sign while Online, card backups, SHARE FILES, printing paper wallets, the
 wipe PIN, login countdown and spending policy, Key Teleport with a real
-COLDCARD, the USB stick and the network cable. They're covered by the test
+COLDCARD and the USB stick. Two changes made just before this release
+(holding Tab for RESCAN, and the status icon dropping to grey the moment
+the network cable comes out) are also still to be tried. They're covered by the test
 suite, which shows the code does what it was written to do, not that real
 devices agree.
 
 ## Checks run for this release
 
-- **Test suite:** 719 tests pass. One test had to be fixed: it pretended a
-  "newer" release was 0.9.0, which the wallet correctly refuses now that it
-  is 0.9.0 itself.
-- **Fuzzer:** 20,000 rounds of junk fed to everything that reads data from
-  outside the wallet: every one was a clean refusal (no crash, hang or
-  runaway memory).
-- **Menu crawler:** 44 screens opened without an error.
-- **Memory-leak checker:** memory stayed flat through long repeated runs of
-  syncing, sharing files, printing and the other long-running jobs.
-- **Random-key tester:** 8 runs of 2,500 random key presses each, every one
-  clean (29 to 44 screens visited per run). It was set for 12; the last
-  4 were stopped by a time limit, not by a failure.
+CHECKS_HERE
 
 ## Known limits
 

@@ -2,7 +2,13 @@
 
 Newest first. Version numbers follow `core/version.py`; every release is signed (see `tools/release.py`).
 
-## 0.9.1
+## 0.9.1: first public beta
+
+The first release meant for people other than the developer: a wallet
+image and everything since 0.8.27 below (0.8.28 to 0.9.0 were test builds
+on one device). **Beta: no outside security review yet. Small amounts
+only.** What has and hasn't been tried on a real Cardputer Zero is listed
+in the release notes.
 
 - **Hold Tab for RESCAN** (not yet tried on the device): hold Tab for a
   second on any of the app's screens, typing too, to look for add-ons again.
@@ -18,14 +24,6 @@ Newest first. Version numbers follow `core/version.py`; every release is signed 
   failed. Now the connection is dropped the moment the cable comes out
   (grey icon) and the wallet tries again at once, over Wi-Fi if it's
   joined.
-
-## 0.9.0: first public beta
-
-The first release meant for people other than the developer: a wallet
-image and everything since 0.8.27 below (0.8.28 to 0.8.59 were test builds
-on one device). **Beta: no outside security review yet. Small amounts
-only.** What has and hasn't been tried on a real Cardputer Zero is listed
-in the release notes.
 
 - **LOCK IF PULLED** (0.8.59, confirmed on the device; HARDWARE › M5 SECURE
   CHIP, on by default):
