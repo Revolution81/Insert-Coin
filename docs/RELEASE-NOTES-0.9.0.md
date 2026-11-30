@@ -73,7 +73,18 @@ devices agree.
 
 ## Checks run for this release
 
-CHECKS_HERE
+- **Test suite:** 719 tests pass. One test had to be fixed: it pretended a
+  "newer" release was 0.9.0, which the wallet correctly refuses now that it
+  is 0.9.0 itself.
+- **Fuzzer:** 20,000 rounds of junk fed to everything that reads data from
+  outside the wallet: every one was a clean refusal (no crash, hang or
+  runaway memory).
+- **Menu crawler:** 44 screens opened without an error.
+- **Memory-leak checker:** memory stayed flat through long repeated runs of
+  syncing, sharing files, printing and the other long-running jobs.
+- **Random-key tester:** 8 runs of 2,500 random key presses each, every one
+  clean (29 to 44 screens visited per run). It was set for 12; the last
+  4 were stopped by a time limit, not by a failure.
 
 ## Known limits
 
