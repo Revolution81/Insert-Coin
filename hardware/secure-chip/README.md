@@ -14,6 +14,33 @@ pull-ups to 3.3 V + male-to-male jumper wires), then order.
 
 `breadboard-test.svg` / `.png`, made by `gen_breadboard.py`.
 
+### Hole by hole (half-size board, bottom half a–e, bottom rails)
+
+Bottom rail by the blue line = **GND (−)**, by the red line = **3.3 V (+)**.
+Cardputer **off** and the NFC Cap **off** the header while wiring. Nothing
+on pin 2 (5V IN).
+
+| Part / wire | Goes |
+|---|---|
+| MCP1700, flat side facing you | legs in e3, e4, e5 = GND, IN, OUT (check the datasheet) |
+| jumper | d3 to − rail |
+| jumper | d5 to + rail (makes it 3.3 V) |
+| C1, 1 µF | c4 to − rail |
+| C2, 1 µF | c5 to − rail |
+| R1, 4.7 kΩ | + rail to b10 |
+| R2, 4.7 kΩ | + rail to b14 |
+| Cardputer pin 6 (5V OUT) | b4 |
+| Cardputer pin 4 (GND) | − rail |
+| Cardputer pin 3 (SDA, G23) | a10 |
+| Cardputer pin 1 (SCL, G26) | a14 |
+| chip cable red / black | + rail / − rail |
+| chip cable blue (SDA) / yellow (SCL) | c10 / c14 |
+
+Checks before the chip goes in: with the wallet running, pin 6 reads about
+5 V and the + rail about 3.3 V. Then power off, plug in the chip, power on:
+HARDWARE › SECURE CHIP should say GPIO, blank. Detecting it only reads.
+If it won't start, pull pin 6 first (power side), then pins 3 and 1.
+
 ## Circuit
 
 - EXT pin 6 (**5V OUT**) -> MCP1700T-3302E/TT -> **3.3 V** for the chip.
