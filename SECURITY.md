@@ -408,6 +408,11 @@ The wipe, duress, bypass and main PINs must all differ.
     quarter second.
   - Why it matters: a fingerprint sensor's serial output on I2C1 fights
     the bus, and one was damaged that way.
+- **LOCK IF PULLED** (on by default): the seed's chip leaving the side
+  port locks an open wallet at once. It's the app that notices and asks
+  the signer to lock, so it's a convenience against a grabbed device, not
+  a boundary: a compromised app could skip it (it could also keep the
+  wallet open in other ways, see `touch` under AUTO LOCK).
 - **Known gap:** the app is in group gpio (for the Cap's power pin), and
   M5Stack's rules let that group switch GPIO4 and the 5 V outputs. A
   compromised app could therefore put the side port on I2C1 by itself.

@@ -47,6 +47,7 @@ class Settings:
     auto_lock_s: int = 120            # SETUP > AUTO LOCK (0 = off); the signer's copy rules
     qr_format: str = "ur"             # signed PSBTs out: "ur" (Sparrow's default) or "bbqr"
     finger_unlock: bool = False       # fingerprint reopens the screen during a session
+    chip_lock: bool = True            # lock at once when the seed's chip is pulled out
     advanced: bool = False            # SETUP › ADVANCED: show the power-user tools
     arcade_hi: int = 0                # COIN INVADERS high score (the game PIN's game)
     sound: bool = True                # SETUP › SOUND: title fanfare and menu boop, saved

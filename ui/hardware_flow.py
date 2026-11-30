@@ -82,19 +82,28 @@ def _chip_row(app, m5: bool):
 
 
 def hardware_menu(app):
-    fs = finger_state(app)
-    fl, fc = ("NONE", "grey") if fs == "absent" else place("GROVE", "cyan" if fs == "on" else "light")
-
     def rescan(app):
         app.job("SCANNING...", app.refresh_hardware, lambda app, _: (app.pop(), hardware_menu(app)))
 
-    app.push(MenuScreen("HARDWARE", [
-        ("M5 SECURE CHIP", lambda app: chip_menu(app, m5=True), *_chip_row(app, True)),
-        ("SECURE CHIP", lambda app: chip_menu(app, m5=False), *_chip_row(app, False)),
-        ("FINGERPRINT", finger_menu, fl, fc),
-        ("NFC", _nfc_info, *nfc_label(app)),
-        ("RESCAN", rescan),
-    ], info=["GROVE = side, GPIO = top.", "Swap units, then Fn+R."]))
+    def rows():
+        # rebuilt whenever a unit comes or goes (app.hardware_changed), so
+        # the list always shows what's plugged in now
+        fs = finger_state(app)
+        fl, fc = ("NONE", "grey") if fs == "absent" else place("GROVE", "cyan" if fs == "on" else "light")
+        return [
+            ("M5 SECURE CHIP", lambda app: chip_menu(app, m5=True), *_chip_row(app, True)),
+            ("SECURE CHIP", lambda app: chip_menu(app, m5=False), *_chip_row(app, False)),
+            ("FINGERPRINT", finger_menu, fl, fc),
+            ("NFC", _nfc_info, *nfc_label(app)),
+            ("RESCAN", rescan),
+        ]
+
+    app.push(MenuScreen("HARDWARE", rows, info=["GROVE = side, GPIO = top.", "Swap units, then Fn+R."]))
+
+
+# screens about one unit: closed when that unit comes or goes, since what
+# they say (and offer) no longer holds
+UNIT_SCREENS = ("M5 SECURE CHIP", "SECURE CHIP", "FINGERPRINT", "NFC")
 
 
 def nfc_label(app) -> tuple[str, str]:
@@ -159,6 +168,13 @@ def chip_menu(app, m5: bool = True):
         def stop(app):
             app.prompt("unbind_chip_prompt",
                        lambda app, st: (app.refresh_hardware(), _reopen(app)))
+
+        def lock_toggle(app, step):
+            app.settings.chip_lock = not app.settings.chip_lock
+            app.settings.save()
+        if c.get("where") == "GROVE":                   # the watch only sees the side port
+            items.append(lambda: ("LOCK IF PULLED", None, "ON" if app.settings.chip_lock else "OFF",
+                                  "green" if app.settings.chip_lock else "grey", lock_toggle))
         items.append(("STOP USING IT", stop, "", "red"))
     elif state == "missing":
         info += ["Your seed needs the chip,", "but it isn't connected."]
@@ -173,8 +189,9 @@ def chip_menu(app, m5: bool = True):
             "(M5Stack Unit ID) works now."]))))
     elif state in ("unusable", "error"):
         info.append(str(c.get("error", ""))[:30])
-    app.push(MenuScreen("M5 SECURE CHIP" if m5 else "SECURE CHIP",
-                        items or [("BACK", lambda app: app.pop())], info=info))
+    def rows():                                          # a row may be built fresh (its value)
+        return [it() if callable(it) else it for it in items] or [("BACK", lambda app: app.pop())]
+    app.push(MenuScreen("M5 SECURE CHIP" if m5 else "SECURE CHIP", rows, info=info))
 
 
 def finger_allowed(app) -> bool:

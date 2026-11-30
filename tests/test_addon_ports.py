@@ -20,7 +20,7 @@ import ext_bus  # noqa: E402
 import migrate  # noqa: E402
 from core.hw import grove, nfc, unit_relay  # noqa: E402
 from core.hw.nfc import I2C_M_RD, REG_IC_ID  # noqa: E402
-from test_app import app  # noqa: E402,F401
+from test_app import app, press  # noqa: E402,F401
 
 
 # ------------------------------------------------------------ side port switch
@@ -573,3 +573,75 @@ def test_unplugged_and_found_notes(app, monkeypatch):  # noqa: F811
     app._side_check()
     app.pump()
     assert app.toast_lines[0] == "SECURE CHIP FOUND"
+
+
+# ------------------------------------------ live HARDWARE, lock if pulled out
+def _seed_on_grove_chip(app, monkeypatch, unlocked=True, bound=True):
+    st = _watch(app, monkeypatch, "i2c", present=True)
+    app.hw["grove"], app.hw["grove_units"] = "chip", ["chip"]
+    app.hw["chip"] = {"state": "ready", "where": "GROVE", "address": 0x35, "in_use": bound,
+                      "serial": "s", "m5": True,
+                      "found": [{"state": "ready", "where": "GROVE", "address": 0x35,
+                                 "serial": "s", "m5": True}]}
+    real = app.signer.status
+    monkeypatch.setattr(app.signer, "status",
+                        lambda: dict(real(), unlocked=unlocked, secure_chip=bound))
+    locked = []
+    monkeypatch.setattr(app, "lock", lambda full=False: locked.append(full))
+    return st, locked
+
+
+def test_hardware_menu_follows_a_unit_pulled_out(app, monkeypatch):  # noqa: F811
+    from ui.hardware_flow import hardware_menu
+    st, locked = _seed_on_grove_chip(app, monkeypatch, bound=False)
+    hardware_menu(app)
+    assert app.top.items[0][2] == "GROVE"
+    st["present"] = False
+    app._side_check()
+    app.pump()
+    assert app.top.title == "HARDWARE" and app.top.items[0][2] == "NONE"
+    assert locked == []                               # not the seed's chip: nothing locks
+
+
+def test_chip_screen_closes_when_its_chip_goes(app, monkeypatch):  # noqa: F811
+    from ui.hardware_flow import chip_menu, hardware_menu
+    st, _ = _seed_on_grove_chip(app, monkeypatch, bound=False)
+    hardware_menu(app)
+    chip_menu(app, m5=True)
+    assert app.top.title == "M5 SECURE CHIP"
+    st["present"] = False
+    app._side_check()
+    app.pump()
+    assert app.top.title == "HARDWARE"
+
+
+def test_seeds_chip_pulled_out_locks(app, monkeypatch):  # noqa: F811
+    st, locked = _seed_on_grove_chip(app, monkeypatch)
+    st["present"] = False
+    app._side_check()
+    app.pump()
+    assert locked == [True] and app.toast_lines[0] == "CHIP PULLED OUT: LOCKED"
+
+
+def test_lock_if_pulled_can_be_turned_off(app, monkeypatch):  # noqa: F811
+    from ui.hardware_flow import chip_menu
+    st, locked = _seed_on_grove_chip(app, monkeypatch)
+    chip_menu(app, m5=True)
+    row = [i for i in app.top.items if i[0] == "LOCK IF PULLED"][0]
+    assert row[2] == "ON"
+    app.top.sel = app.top.items.index(row)
+    press(app, "KEY_C")                               # RIGHT: change it in place
+    assert app.settings.chip_lock is False
+    assert [i for i in app.top.items if i[0] == "LOCK IF PULLED"][0][2] == "OFF"
+    st["present"] = False
+    app._side_check()
+    app.pump()
+    assert locked == []
+
+
+def test_already_locked_nothing_more(app, monkeypatch):  # noqa: F811
+    st, locked = _seed_on_grove_chip(app, monkeypatch, unlocked=False)
+    st["present"] = False
+    app._side_check()
+    app.pump()
+    assert locked == []

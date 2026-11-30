@@ -325,6 +325,9 @@ class App:
                         if app.nfc is gone:
                             app.nfc = None
                         app.hw["nfc"] = {"state": "absent", "errors": ["Unit: unplugged"]}
+                    # the seed's chip: the one pulled, unless another is still in
+                    if not ("chip" in units and not chips.get("found") and app.chip_pulled()):
+                        app.hardware_changed()
                 self.post(lost)
                 if gone is not None:
                     try:
@@ -351,9 +354,46 @@ class App:
                 def found(app):
                     app.finger, app.hw["finger"], app.hw["grove"] = f, st, "finger"
                     app.toast("FINGERPRINT FOUND", "On the side port")
+                    app.hardware_changed()
                 self.post(found)
         finally:
             lock.release()
+
+    def hardware_changed(self) -> None:
+        """A unit came or went on its own: HARDWARE shows it now. A screen
+        about one unit (M5 SECURE CHIP...) is closed, since what it says and
+        offers no longer holds."""
+        from ui.hardware_flow import UNIT_SCREENS
+        i = next((k for k in range(len(self.stack) - 1, -1, -1)
+                  if getattr(self.stack[k], "title", "") == "HARDWARE"), None)
+        if i is None:
+            return
+        above = self.stack[i + 1:]
+        if any(getattr(s, "title", "") not in UNIT_SCREENS for s in above):
+            return                                      # busy with something else: leave it
+        self._hide(above)
+        del self.stack[i + 1:]
+        menu = self.stack[i]
+        if getattr(menu, "refresh", None) is not None:
+            menu.items = menu.refresh()
+        self._shown()
+
+    def chip_pulled(self) -> bool:
+        """The seed's chip just left the side port. With LOCK IF PULLED on
+        (the default), an open wallet locks at once, like taking a key out.
+        True if it locked."""
+        if not self.settings.chip_lock:
+            return False
+        try:
+            st = self.signer.status()
+        except Exception:  # noqa: BLE001
+            return False
+        if not (st.get("unlocked") and st.get("secure_chip")):
+            return False
+        print("hardware: the seed's chip was pulled out: locking", file=sys.stderr, flush=True)
+        self.lock(full=True)
+        self.toast("CHIP PULLED OUT: LOCKED", "Plug it back in to unlock")
+        return True
 
     def _chip_wanted(self) -> bool:
         """The seed is locked to a secure chip and none is connected: then
@@ -388,6 +428,7 @@ class App:
             app.hw["chip"] = chips
             app.hw["grove"] = "chip"
             app.hw["grove_units"] = ["chip"]
+            app.hardware_changed()
         self.post(back)
 
     def _refresh_hardware(self):

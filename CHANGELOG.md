@@ -6,6 +6,17 @@ Newest first. Version numbers follow `core/version.py`; every release is signed 
 
 Not in an image or update yet; the next release carries all of it.
 
+- **LOCK IF PULLED** (0.8.59, HARDWARE › M5 SECURE CHIP, on by default):
+  pulling the seed's chip out of the side port locks an open wallet at
+  once, like taking a key out (CHIP PULLED OUT: LOCKED). Unlocking then
+  needs the chip back in, and the PIN. Before, the seed stayed in the
+  signer's memory until LOCK, auto lock or a restart (the chip is only
+  needed to unlock). The side-port watch notices within a quarter second.
+  Not for a chip on the top header, which isn't watched while running.
+- **HARDWARE follows the ports** (0.8.59): seen on the device, the menu
+  still listed the M5 chip after it was unplugged. The list now updates as
+  soon as a unit comes or goes, and a screen about that unit (M5 SECURE
+  CHIP...) closes back to HARDWARE, since what it offered no longer holds.
 - **Fn+R rescans from any screen** (0.8.58): the same safe scan as
   HARDWARE › RESCAN (the fingerprint question first, I2C only if nothing
   answers), from any of the app's screens, while typing too. A note along
