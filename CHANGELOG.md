@@ -6,7 +6,8 @@ Newest first. Version numbers follow `core/version.py`; every release is signed 
 
 Not in an image or update yet; the next release carries all of it.
 
-- **New wallets can use the secure chip from the start** (0.8.56). With a
+- **New wallets can use the secure chip from the start** (0.8.56, confirmed
+  on the device with the M5 chip on the side port). With a
   usable chip plugged in, setup asks SECURE CHIP? (USE THE CHIP / NO CHIP)
   before the PIN. Chosen, the seed is written locked to the chip the first
   time, so the card never holds a copy that opens with the PIN alone
