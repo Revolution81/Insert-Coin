@@ -16,6 +16,10 @@ pull-ups to 3.3 V + male-to-male jumper wires), then order.
 
 ### Hole by hole (half-size board, bottom half a–e, bottom rails)
 
+![Hole-by-hole wiring](breadboard-holes.png)
+
+`breadboard-holes.svg` / `.png`, made by `gen_breadboard_holes.py`.
+
 Bottom rail by the blue line = **GND (−)**, by the red line = **3.3 V (+)**.
 Cardputer **off** and the NFC Cap **off** the header while wiring. Nothing
 on pin 2 (5V IN).
