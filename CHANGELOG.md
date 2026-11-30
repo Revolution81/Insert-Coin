@@ -14,11 +14,11 @@ Not in an image or update yet; the next release carries all of it.
   signer's memory until LOCK, auto lock or a restart (the chip is only
   needed to unlock). The side-port watch notices within a quarter second.
   Not for a chip on the top header, which isn't watched while running.
-- **HARDWARE follows the ports** (0.8.59): seen on the device, the menu
+- **HARDWARE follows the ports** (0.8.59, confirmed on the device): seen on the device, the menu
   still listed the M5 chip after it was unplugged. The list now updates as
   soon as a unit comes or goes, and a screen about that unit (M5 SECURE
   CHIP...) closes back to HARDWARE, since what it offered no longer holds.
-- **Fn+R rescans from any screen** (0.8.58): the same safe scan as
+- **Fn+R rescans from any screen** (0.8.58, confirmed on the device): the same safe scan as
   HARDWARE › RESCAN (the fingerprint question first, I2C only if nothing
   answers), from any of the app's screens, while typing too. A note along
   the bottom then says what's on each port (SIDE: M5 CHIP / TOP: NOTHING).
