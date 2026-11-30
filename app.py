@@ -250,6 +250,7 @@ class App:
     # ------------------------------------------------ side port, while running
     SIDE_WATCH_S = 0.25                                # how often an I2C unit is checked
     FINGER_PROBE_S = 8.0                               # asking an empty port takes ~5 s
+    CHIP_WANTED_S = 2.0                                # the seed's chip unplugged: look sooner
 
     def _start_side_watch(self):
         """On the device: notice a unit leaving the side port (and a
@@ -327,11 +328,17 @@ class App:
                 return
             if what is None and grove.mode() == "uart" and self.finger is None:
                 now = time.monotonic()                 # a fingerprint sensor plugged in?
-                if now - getattr(self, "_side_probed", 0.0) < self.FINGER_PROBE_S:
+                since = now - getattr(self, "_side_probed", 0.0)
+                if since < self.CHIP_WANTED_S:
+                    return
+                wanted = self._chip_wanted()
+                if not wanted and since < self.FINGER_PROBE_S:
                     return
                 self._side_probed = now
                 f, st = self._probe_finger(False)
                 if f is None:
+                    if wanted:
+                        self._fetch_wanted_chip()
                     return
                 print(f"hardware: side port: fingerprint plugged in: {st}", file=sys.stderr, flush=True)
 
@@ -340,6 +347,40 @@ class App:
                 self.post(found)
         finally:
             lock.release()
+
+    def _chip_wanted(self) -> bool:
+        """The seed is locked to a secure chip and none is connected: then
+        it can't be unlocked until the chip is back."""
+        try:
+            if not self.signer.status().get("secure_chip"):
+                return False
+        except Exception:  # noqa: BLE001
+            return False
+        chips = self.hw.get("chip") or {}
+        return not (self._chip_at(chips, "GROVE") or self._chip_at(chips, "GPIO"))
+
+    def _fetch_wanted_chip(self):
+        """The one time the watch puts the side port on I2C: the seed needs
+        its chip, and the fingerprint question (with fresh power) just got
+        no answer, as at start and RESCAN. It stays on I2C only if the chip
+        answers; the watch then checks it 4 times a second as usual."""
+        from core.hw import grove
+        if not grove.set_mode("i2c"):
+            self._root("grove-i2c")
+            if grove.mode() != "i2c":
+                return
+        chips = self._chips()
+        if not self._chip_at(chips, "GROVE"):
+            if not grove.set_mode("uart"):
+                self._root("grove-uart")
+            return
+        print("hardware: side port: the seed's chip is back", file=sys.stderr, flush=True)
+
+        def back(app):
+            app.hw["chip"] = chips
+            app.hw["grove"] = "chip"
+            app.hw["grove_units"] = ["chip"]
+        self.post(back)
 
     def _refresh_hardware(self):
         """What's on the two add-on connectors (ui/hardware_flow.py shows it):
@@ -422,8 +463,9 @@ class App:
         # ---- side, last: I2C only at start or RESCAN, only after the serial
         # question (with fresh power) got no answer, and only while an I2C
         # unit answers. A healthy fingerprint sensor always answers first, so
-        # it's never put on the keyboard's bus; the background watch never
-        # switches to I2C at all.
+        # it's never put on the keyboard's bus. The background watch switches
+        # to I2C only for the seed's own chip, after the same serial question
+        # (_fetch_wanted_chip).
         if not side_i2c and self.finger is None and not on_i2c():
             switch("uart")
         if "nfc" not in self.hw["grove_units"]:

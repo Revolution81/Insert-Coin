@@ -504,3 +504,58 @@ def test_config_block_never_cuts_the_owners_lines():
     assert twice == once and "user_line=1" in twice and "a=1" in twice
     clean = migrate.grove_block("a=1\n" + block + "b=2\n")
     assert clean.count("gpio=4=op,dl") == 1 and "b=2" in clean and "a=1" in clean
+
+
+# ------------------------------------------- the seed's chip plugged back in
+def _wanted(app, monkeypatch, st, chip_there):
+    import core.hw.finger as fmod
+    monkeypatch.setattr(fmod, "open_sensor", lambda: (None, {"state": "absent"}))
+    monkeypatch.setattr(grove, "power_cycle", lambda: False)
+    monkeypatch.setattr(app.signer, "status", lambda: {"has_seed": True, "secure_chip": True})
+    grove_chip = {"state": "ready", "where": "GROVE", "address": 0x35, "in_use": True,
+                  "found": [{"state": "ready", "where": "GROVE", "address": 0x35}]}
+
+    def chips():
+        return grove_chip if chip_there["yes"] and st["mode"] == "i2c" else \
+            {"state": "absent", "found": [], "in_use": True}
+    monkeypatch.setattr(app, "_chips", chips)
+    app.hw["grove"], app.hw["grove_units"], app.finger = None, [], None
+    app.hw["chip"] = {"state": "absent", "found": [], "in_use": True}
+
+
+def test_seeds_chip_plugged_back_in_is_found(app, monkeypatch):  # noqa: F811
+    """Seen on the device: chip out, LOCK, chip back in: the PIN said
+    'not connected' until a restart."""
+    st = _watch(app, monkeypatch, "uart")
+    there = {"yes": False}
+    _wanted(app, monkeypatch, st, there)
+    app._side_probed = 0.0
+    app._side_check()                                 # not back yet: a brief look, back to UART
+    assert st["switched"] == ["i2c", "uart"] and st["mode"] == "uart"
+    there["yes"] = True
+    app._side_probed = 0.0
+    app._side_check()
+    assert st["mode"] == "i2c"                        # found: stays on I2C
+    app.pump()
+    assert app.hw["grove"] == "chip" and app.hw["grove_units"] == ["chip"]
+    assert app.CHIP_WANTED_S <= 2.0
+
+
+def test_no_chip_needed_watch_still_never_switches(app, monkeypatch):  # noqa: F811
+    st = _watch(app, monkeypatch, "uart")
+    _wanted(app, monkeypatch, st, {"yes": True})
+    monkeypatch.setattr(app.signer, "status", lambda: {"has_seed": True, "secure_chip": False})
+    app._side_probed = 0.0
+    app._side_check()
+    assert "i2c" not in st["switched"]
+
+
+def test_fingerprint_answering_wins_over_the_wanted_chip(app, monkeypatch):  # noqa: F811
+    import core.hw.finger as fmod
+    st = _watch(app, monkeypatch, "uart")
+    _wanted(app, monkeypatch, st, {"yes": True})
+    sensor = types.SimpleNamespace(port=None)
+    monkeypatch.setattr(fmod, "open_sensor", lambda: (sensor, {"state": "ready", "saved": 0}))
+    app._side_probed = 0.0
+    app._side_check()
+    assert "i2c" not in st["switched"]               # a sensor that answers is never put on I2C

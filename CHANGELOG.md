@@ -6,6 +6,16 @@ Newest first. Version numbers follow `core/version.py`; every release is signed 
 
 Not in an image or update yet; the next release carries all of it.
 
+- **The seed's chip can be unplugged and plugged back in** (0.8.57). Seen
+  on the device: with the M5 chip pulled out and the wallet locked, the PIN
+  said "Secure chip not connected" even after the chip went back in, until
+  a restart. Now, while the seed is locked to a chip that isn't connected,
+  the side port is checked every few seconds the same way as at start: the
+  fingerprint question first (with fresh power), and only with no answer a
+  brief look for the chip on I2C. Found, the port stays on I2C and the PIN
+  works within about 10 seconds. A fingerprint sensor that answers is
+  still never put on I2C, and without a chip-locked seed the watch still
+  never switches to I2C.
 - **New wallets can use the secure chip from the start** (0.8.56, confirmed
   on the device with the M5 chip on the side port). With a
   usable chip plugged in, setup asks SECURE CHIP? (USE THE CHIP / NO CHIP)

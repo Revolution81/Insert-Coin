@@ -401,7 +401,10 @@ The wipe, duress, bypass and main PINs must all differ.
     unpowered unit can't hold the keyboard's bus while the device starts.
   - It goes to I2C only at start or RESCAN, only after the fingerprint
     question (with fresh power) got no answer, and only while an I2C unit
-    answers. Anything unplugged puts it back on UART within about a
+    answers. One exception (0.8.57): while the seed is locked to a chip
+    that isn't connected, the watch does the same (fingerprint question
+    first, then a brief look for the chip) every few seconds, so the chip
+    can be plugged back in without restarting. Anything unplugged puts it back on UART within about a
     quarter second.
   - Why it matters: a fingerprint sensor's serial output on I2C1 fights
     the bus, and one was damaged that way.
