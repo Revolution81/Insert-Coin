@@ -31,6 +31,7 @@ from .widgets import (ConfirmScreen, MenuScreen, MessageScreen, Screen, TextInpu
                       fmt_btc, fmt_sats, groups)
 
 from core.version import VERSION  # noqa: E402
+from core.edition import SAVINGS_ONLY, store  # noqa: E402
 
 
 # ============================================================== setup
@@ -60,13 +61,15 @@ SPENDING_LINES = [
     "Other apps on this device could reach it while it's open.",
     "Keep only spending money here. For savings, use the Insert Coin wallet image.",
 ]
+STORE_LINES = ["(SETUP › SAVINGS EDITION has the link.)"]
 
 
 def spending_notice(then):
     """App mode: say plainly what this edition is for before a seed goes in."""
     if not APP_MODE:
         return then
-    return lambda app: app.push(MessageScreen("SPENDING WALLET", SPENDING_LINES,
+    lines = SPENDING_LINES + (STORE_LINES if store() else [])
+    return lambda app: app.push(MessageScreen("SPENDING WALLET", lines,
                                               then=then, border="orange"))
 
 
@@ -323,6 +326,10 @@ class HomeScreen(Screen):
                 wallets_menu(app)
                 return
             if ev.value == "T":
+                if store():
+                    from .savings_flow import savings_only
+                    savings_only(app, "TAP")
+                    return
                 from .nfc_flow import tap_card
                 tap_card(app)
                 return
@@ -335,7 +342,7 @@ class HomeScreen(Screen):
     def open(self, app, item):
         {"SEND": send_flow, "RECEIVE": lambda a: a.push(ReceiveScreen()),
          "COINS": coins_screen, "HISTORY": history_screen,
-         "MODE": lambda a: a.push(ModeScreen()), "SETUP": settings_screen}[item](app)
+         "MODE": mode_screen, "SETUP": settings_screen}[item](app)
 
     def render(self, app, frame):
         img, d = t.new_canvas()
@@ -762,7 +769,11 @@ def history_screen(app, selected=0):
                       label[:12] if label else status,
                       "cyan" if not tx.confirmed else ("light" if label else "grey")))
     if items:
-        items.append(("SAVE ALL TO CARD", export_history, "CSV", "grey"))
+        if store():
+            from .savings_flow import savings_action
+            items.append(("SAVE ALL TO CARD", savings_action("EXPORT HISTORY"), "SAVINGS", "gold"))
+        else:
+            items.append(("SAVE ALL TO CARD", export_history, "CSV", "grey"))
     scr = MenuScreen("HISTORY", items, selected=min(selected, max(0, len(items) - 1)))
     if not items:
         scr.info = ["No transactions yet."]
@@ -1085,6 +1096,16 @@ def consolidate_flow(app, chosen: list[str]):
 
 
 # =============================================================== modes
+def mode_screen(app):
+    """MODE on the home screen. The store edition has no Vault mode: it can't
+    switch the radios off without a root helper."""
+    if store():
+        from .savings_flow import savings_only
+        savings_only(app, "MODE")
+        return
+    app.push(ModeScreen())
+
+
 class ModeScreen(Screen):
     def __init__(self):
         self.sel = None
@@ -1150,7 +1171,10 @@ def _lan_value(app) -> tuple[str, str]:
 
 def lan_info(app):
     name = app.lan_name() if hasattr(app, "lan_name") else None
-    if not app.online:
+    if not app.online and store():
+        lines = ["No network yet. Plug the", "cable into your router, or",
+                 "join Wi-Fi (SETUP › NETWORK)."]
+    elif not app.online:
         lines = ["Off in Vault mode: the", "cable port is switched off", "with the radios.",
                  "", "Go Online (MODE) to use it."]
     elif name:
@@ -1404,7 +1428,8 @@ def settings_screen(app, at: str | None = None):
                 app.settings.electrum_url = url
                 app.settings.save()
                 app.push(MessageScreen("SERVER SET", [url, "",
-                                                      "Go Online (MODE) to connect."]))
+                                                      "Used from the next sync." if store()
+                                                      else "Go Online (MODE) to connect."]))
             app.push(ScanScreen("SCAN SERVER", got, accept=("text",),
                                 hint="POINT AT YOUR NODE'S QR"))
         app.push(TextInputScreen("ELECTRUM", "Server (empty = default):", ok, max_len=90,
@@ -1460,7 +1485,8 @@ def settings_screen(app, at: str | None = None):
         appearance_menu(app)
 
     def about(app):
-        app.push(MessageScreen("ABOUT", [f"Insert Coin {VERSION}",
+        app.push(MessageScreen("ABOUT", [f"Insert Coin {VERSION}"
+                                         + (" (store edition)" if store() else ""),
                                          f"Network {app.settings.network}",
                                          f"Fingerprint {app.fingerprint}",
                                          f"Server {app.settings.server[:28]}"]))
@@ -1481,7 +1507,7 @@ def settings_screen(app, at: str | None = None):
              "red" if st["policy"]["locked"] else "green" if st["policy"]["active"] else "grey"),
             ("SERVER", server, host, "green" if s.own_server else "cyan"),
             ("TOR", None, "ON" if s.use_tor else "OFF", "green" if s.use_tor else "red", tor),
-            ("WI-FI", lambda app: wifi_flow(app) if app.online else app.push(MessageScreen(
+            ("WI-FI", lambda app: wifi_flow(app) if app.online or store() else app.push(MessageScreen(
                 "VAULT MODE", ["Go Online first (MODE)."])),
              *_wifi_value(app)),
             ("LAN", lambda app: lan_info(app), *_lan_value(app)),
@@ -1531,7 +1557,15 @@ def settings_screen(app, at: str | None = None):
              "gold" if advanced(app) else "grey", advanced_toggle),
             ("EXIT TO MENU", exit_to_menu, "", "grey"),
         ]
-        return {r[0]: r for r in rows}
+        every = {r[0]: r for r in rows}
+        if store():
+            from .savings_flow import savings_action, savings_edition, store_update
+            for label in SAVINGS_ONLY:
+                if label in every:
+                    every[label] = (label, savings_action(label), "SAVINGS", "gold")
+            every["UPDATE"] = ("UPDATE", store_update, VERSION, "grey")
+            every["SAVINGS EDITION"] = ("SAVINGS EDITION", savings_edition, "", "gold")
+        return every
 
     def in_use() -> set:
         """Advanced items that show even with ADVANCED off: they're on."""
@@ -1572,6 +1606,8 @@ def settings_screen(app, at: str | None = None):
         order = list(SETUP_TOP)
         if APP_MODE:
             order.insert(order.index("WIPE DEVICE"), "EXIT TO MENU")
+        if store():
+            order.insert(order.index("ABOUT"), "SAVINGS EDITION")
         return [(name, (lambda n, ls: lambda app: open_group(n, ls))(name, groups[name]), "", "light")
                 if name in groups else every[name] for name in order]
 
@@ -1723,7 +1759,9 @@ def broadcast_scanned(app, raw: bytes):
         app.push(MessageScreen("NOT A TX", ["That transaction couldn't be read."], border="red"))
         return
     if not (app.online and app.wallet):
-        app.push(MessageScreen("VAULT MODE", ["Go Online (MODE) to broadcast", "this transaction."]))
+        app.push(MessageScreen("OFFLINE", ["Join a network (SETUP ›", "NETWORK) to broadcast it."])
+                 if store() else
+                 MessageScreen("VAULT MODE", ["Go Online (MODE) to broadcast", "this transaction."]))
         return
     app.push(ConfirmScreen("BROADCAST?", ["Send this signed transaction", "to the network?",
                                           "", "TXID " + txid[:20] + "..."],

@@ -5,6 +5,9 @@ partly signed transaction by scanning a cosigner's signature back.
 """
 from __future__ import annotations
 
+from core.edition import store
+from .savings_flow import savings_action
+
 from core.multisig import PolicyError, build_descriptor, parse_key
 
 from .qrscreens import AnimatedQRScreen, ScanScreen
@@ -108,7 +111,9 @@ def account_menu(a):
         kind, n = a["id"].split(":")
         app.push(MenuScreen(a["name"].upper()[:16], [
             ("OPEN", open_it),
-            ("VAULT ONLY", toggle, "ON" if vault else "OFF", "gold" if vault else "grey"),
+            ("VAULT ONLY", toggle, "ON" if vault else "OFF", "gold" if vault else "grey")
+            if vault or not store() else
+            ("VAULT ONLY", savings_action("SAVINGS ACCOUNT"), "SAVINGS", "gold"),
             ("HIDE", hide, "", "red")],
             info=[f"{label(a['id'])}: account {n}",
                   "m/86'/.../" + n + "'" if kind == "tr" else "m/84'/.../" + n + "'"]))
@@ -176,7 +181,8 @@ def new_account(app):
         return go
 
     app.push(MenuScreen("NEW ACCOUNT", [
-        ("SAVINGS", preset("Savings", True), "VAULT ONLY", "gold"),
+        ("SAVINGS", savings_action("SAVINGS ACCOUNT") if store() else preset("Savings", True),
+         "SAVINGS" if store() else "VAULT ONLY", "gold"),
         ("SPENDING", preset("Spending", False), "EVERYDAY", "grey"),
         ("CUSTOM TAPROOT", custom("tr"), "bc1p...", "grey"),
         ("CUSTOM SEGWIT", custom("wpkh"), "bc1q...", "grey")],

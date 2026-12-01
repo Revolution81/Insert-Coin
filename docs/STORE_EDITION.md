@@ -1,0 +1,90 @@
+# The store edition
+
+Insert Coin for M5Stack's CardputerZero Store: the **Spending edition**,
+installed and updated from the Store, with **nothing running as root**. It's
+a full hot wallet for small amounts, and a way to try Insert Coin before
+burning the Savings edition (the wallet image) to a card.
+
+Built by `tools/build_store_deb.py` into `build/insert-coin_<version>_arm64.deb`;
+the Store listing is `store/app-builder.json`.
+
+## Why it's different
+
+The Store rejects any app with a root service, and its reviewers expect
+none at all. The Savings edition and the hand-installed app mode use root
+in a few narrow helpers (sudo rules for radios, card copies, file sharing,
+updates, the add-on ports, the power chip). The store edition has none of
+them, so whatever needs root is left out and shows **SAVINGS** in gold in
+its menu, with a screen saying what it does and a QR to the project.
+
+| Kept | Left out (Savings edition only) |
+|---|---|
+| Create / restore (words, dice, SeedQR, split shares, Seed XOR, xprv) | VAULT MODE: every radio off, signing by QR or SD card |
+| Receive, send, history, coins, merge, fee bumps | HARDWARE: secure chip, fingerprint, NFC Cap / Unit (and TAP) |
+| Scanning QR codes (camera), animated PSBTs | CARD BACKUP, EXPORT HISTORY to the card |
+| Multisig, inheritance, miniscript, accounts | SAVE TO USB STICK, SHARE FILES |
+| Tor, your own server, explorer, Wi-Fi joining | PAPER WALLETS and printing |
+| PINs (duress, wipe, game), login countdown, spending policy, online cap | SAVINGS accounts (vault-only) |
+| Notes & passwords, child seeds, Key Teleport, message signing | SETUP › UPDATE (the Store updates it) |
+| Appearance, sound, screen sleep, COIN INVADERS | |
+
+## The security model, unchanged where it counts
+
+The same processes as every edition, each its own Linux user, each
+sandboxed by systemd exactly as in `deploy/*.service` (the store units are
+generated from them):
+
+- **signer** (`czsigner`): the seed, the PIN, the screen and the keyboard;
+  no network;
+- **app** (`czapp`): menus and the watch-only wallet; no network of its own;
+- **net** (`cznet`): Tor and the Electrum connection; can't read any wallet
+  files;
+- **scan** (`czscan`): the camera and zbar; no network, nothing else;
+- **power** (`czpower`): the battery gauge and the screen light (I2C and
+  GPIO groups, read-only gauge commands).
+
+What changes: nothing has root at run time. The launcher's user (in group
+`insertcoin`) may start and stop the `insert-coin-*` services and nothing
+else (a polkit rule), which is how a session starts from the home screen
+and ends with EXIT TO MENU. The services don't start at boot.
+
+## What you give up compared with the Savings edition
+
+- **Radios stay on**: the wallet runs online, on whatever network the
+  CardputerZero has joined. That's what a spending wallet is, but it's why
+  savings belong on the wallet image.
+- **Updates come from the Store**, signed by M5Stack's package repository,
+  not by the project's release key. Whoever controls that repository could
+  ship a version of this app. (The Savings edition installs only releases
+  signed with key `d1b3b27e99714b0a`.)
+- **Python packages come from Debian** (python3-cryptography, -argon2, -pil,
+  -qrcode, -pyzbar, -evdev), signed by Debian's archive, instead of the
+  hash-locked versions in `requirements.lock`. The two pure-Python packages
+  Debian doesn't have (embit, shamir-mnemonic) are bundled, checked against
+  the lock's SHA-256 at build time.
+- **The rest of the device runs as usual**: M5Stack's launcher and other
+  Store apps share the system. On the wallet image nothing else runs.
+
+## Install on a device by hand (before publishing)
+
+```
+sudo apt install ./insert-coin_0.9.2_arm64.deb
+```
+
+Then open Insert Coin from the home screen. To remove it:
+`sudo apt remove insert-coin` (keeps the wallet's data in
+`/var/lib/insert-coin`; `sudo apt purge insert-coin` erases it, seed included).
+
+## Publishing
+
+On your PC, with M5Stack's `czdev` (github.com/m5stack/CardputerZero-AppBuilder):
+
+```
+czdev login
+cd store
+czdev publish --deb ../build/insert-coin_<version>_arm64.deb
+```
+
+The first release needs a short video of it running on a real device, posted
+in the publish pull request; later versions are merged automatically once
+they pass validation.

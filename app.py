@@ -22,6 +22,7 @@ import traceback
 
 from core import radios
 from core.config import APP_DIR, Settings
+from core.edition import store
 from core import power
 from core.signer import network_is_up
 from core.signer_service import RemoteError, SignerClient
@@ -137,6 +138,8 @@ class App:
         import pwd
         import subprocess
         helper = "/usr/local/sbin/cz-backup"
+        if store():
+            return                                 # the store edition has no root helper
         try:
             if pwd.getpwuid(os.getuid()).pw_name != "czapp" or not os.path.exists(helper):
                 return
@@ -196,6 +199,8 @@ class App:
         import pwd
         import subprocess
         helper = "/usr/local/sbin/cz-backup"
+        if store():
+            return False, "no helper in the store edition"
         try:
             if pwd.getpwuid(os.getuid()).pw_name != "czapp" or not os.path.exists(helper):
                 return False, "no helper"
@@ -245,6 +250,9 @@ class App:
         return lock
 
     def refresh_hardware(self):
+        if store():                                # no add-ons: they need root (docs/STORE_EDITION.md)
+            self._hw_at = time.monotonic()
+            return self.hw
         with self._hwlock():
             hw = self._refresh_hardware()
         self._start_side_watch()
@@ -684,7 +692,7 @@ class App:
                     except OSError:
                         pass
         helper = "/usr/local/sbin/cz-backup"
-        if not os.environ.get("CZ_SIM") and os.path.exists(helper):
+        if not os.environ.get("CZ_SIM") and not store() and os.path.exists(helper):
             try:
                 subprocess.run(["sudo", "-n", helper, "wipe"], capture_output=True, timeout=60)
             except Exception:  # noqa: BLE001 - best effort; the seed is already gone
@@ -1115,6 +1123,9 @@ class App:
         RESCAN: the fingerprint question first, I2C only if nothing answers."""
         if not self.stack or isinstance(self.top, BusyScreen) or \
                 getattr(self.top, "raw_key", None) is not None:
+            return
+        if store():
+            self.toast("ADD-ONS: SAVINGS EDITION", "SETUP › SAVINGS EDITION")
             return
 
         def done(app, _):

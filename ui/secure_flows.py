@@ -10,6 +10,8 @@ typed when registering a multisig.
 """
 from __future__ import annotations
 
+from core.edition import store
+
 import random
 import time
 
@@ -479,8 +481,9 @@ def totp(c, action):
         c.push(MessageScreen("CLOCK NOT SET", [
             "2FA codes depend on the time,",
             "and this device's clock isn't",
-            "set yet. Go Online once (MODE)",
-            "so it can set the time."], border="red", then=lambda c: c.cancel()))
+            "set yet. Connect to a network" if store() else "set yet. Go Online once (MODE)",
+            "once so it can set the time." if store() else "so it can set the time."],
+            border="red", then=lambda c: c.cancel()))
         return
     secret = pol.new_secret()
 

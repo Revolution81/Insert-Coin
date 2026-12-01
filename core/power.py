@@ -43,7 +43,7 @@ def _num(d: str, name: str) -> float | None:
         return None
 
 
-GAUGE = "/run/czwallet-battery"
+GAUGE = os.environ.get("CZ_BATTERY", "/run/czwallet-battery")
 
 
 def read_gauge(path: str | None = None, max_age: float = 60.0) -> tuple[float, bool] | None:
