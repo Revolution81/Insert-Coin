@@ -2,6 +2,34 @@
 
 Newest first. Version numbers follow `core/version.py`; every release is signed (see `tools/release.py`).
 
+## 0.9.2: the store edition
+
+- **Insert Coin in M5Stack's Store** (built, not yet tried on the device or
+  submitted). A spending wallet that installs and updates from the
+  CardputerZero's Store: `tools/build_store_deb.py` makes
+  `insert-coin_0.9.2_arm64.deb`, and `store/` holds the listing (six
+  screenshots, the icon, `app-builder.json`). See docs/STORE_EDITION.md.
+  - **Nothing runs as root**, as the Store requires. The same signer, app,
+    network and camera services as every edition, each its own user and
+    sandbox (made from `deploy/*.service`), plus a power service for the
+    battery and screen light. A session starts by socket activation (the
+    home-screen icon connects; only the launcher's user may) and the
+    services stop by themselves when the wallet closes, so the signer
+    forgets the seed. Nothing starts at boot.
+  - **What needs root says SAVINGS**, in gold, with a screen on what it does
+    and a QR to the project: Vault mode, the add-ons (secure chip,
+    fingerprint, NFC and TAP), card backup, history export, USB stick,
+    SHARE FILES, paper wallets, Savings accounts. SETUP › SAVINGS EDITION
+    lists everything the full edition adds. UPDATE says the Store does it.
+  - Wi-Fi is joined from the device's own settings; offline shows
+    OFFLINE - NO NETWORK rather than Vault mode.
+  - Python packages come from Debian (signed by its archive); the four
+    pure-Python ones it lacks are bundled, each checked against
+    requirements.lock's SHA-256. The full test suite passes with Debian
+    13's versions (cryptography 43, argon2-cffi 21, Pillow 11).
+  - The wallet's data is kept when the app is removed or purged; WIPE
+    DEVICE erases it.
+
 ## 0.9.1: first public beta
 
 The first release meant for people other than the developer: a wallet

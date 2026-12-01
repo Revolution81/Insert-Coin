@@ -62,7 +62,14 @@ def main():
     for amt in (1_500_000, 500_000, 150_000):
         fund(app.wallet, amt)
     app.refresh_balance()
+    if os.environ.get("CZ_SHOTS_ONLINE"):        # the store listing: as if synced a minute ago
+        import time
+        type(app).online = property(lambda self: True)
+        app.wallet.last_sync = time.time() - 60
+        app.wallet._client = object()             # draws as connected (never used)
     save(app, "04-home")
+    if os.environ.get("CZ_SHOTS_ONLINE"):
+        app.wallet._client = None
 
     press(app, "KEY_R")                          # receive
     save(app, "05-receive")

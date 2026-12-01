@@ -140,3 +140,125 @@ def test_every_screen_draws(app, store):  # noqa: F811
         assert app.render(f).size == (320, 170)
     open_item(app, "SAVINGS EDITION")
     assert app.render(0).size == (320, 170)
+
+
+# ------------------------------------------------------------ packaging
+def _build_module():
+    import importlib.util
+    import os
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                        "tools", "build_store_deb.py")
+    spec = importlib.util.spec_from_file_location("build_store_deb", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _root(*parts):
+    import os
+    return os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), *parts)
+
+
+def test_store_units_never_run_as_root_and_end_with_the_wallet():
+    b = _build_module()
+    units = {}
+    for old in b.UNITS:
+        units[old] = b.store_unit(old, open(_root("deploy", f"{old}.service")).read())
+    units["power"] = b.POWER_UNIT
+    for name, text in units.items():
+        user = [ln for ln in text.splitlines() if ln.startswith("User=")]
+        assert user and user[0] not in ("User=root", "User=0"), name
+        assert "CZ_STORE=1" in text, name
+        assert "[Install]" not in text, name                # nothing at boot
+        assert "/opt/czwallet" not in text and "/var/lib/czwallet" not in text, name
+        assert "czwallet-vault" not in text and "fb_load" not in text, name
+        if name != "czwallet":
+            assert "StopWhenUnneeded=yes" in text, name     # stops when the wallet closes
+    assert "NoNewPrivileges=yes" in units["czwallet"]       # no sudo from the app
+    assert "/dev/i2c" not in units["czsigner"]              # no secure chip here
+    assert "insert-coin-power.service" in units["czwallet"]
+    sock = b.SOCKET_UNIT
+    assert "Service=insert-coin-app.service" in sock and "SocketGroup=insertcoin" in sock
+    assert "SocketMode=0660" in sock
+
+
+def test_maintainer_scripts_delete_nothing():
+    import os
+    for scr in ("postinst", "prerm", "postrm"):
+        text = open(_root("store", "debian", scr)).read()
+        code = "\n".join(ln for ln in text.splitlines() if not ln.strip().startswith("#"))
+        assert "rm " not in code and "rm\t" not in code, scr
+        assert os.access(_root("store", "debian", scr), os.X_OK), scr
+    for f in ("insert-coin", "insert-coin-power"):
+        assert "sudo" not in open(_root("store", f)).read()
+
+
+def test_listing_files():
+    import json
+    from PIL import Image
+    meta = json.load(open(_root("store", "app-builder.json")))
+    st = meta["store"]
+    assert meta["package_name"] == "insert-coin" and len(st["summary"]) <= 80
+    assert 1 <= len(st["screenshots"]) <= 6 and len(st["share_code"]) == 4
+    for shot in st["screenshots"]:
+        assert Image.open(_root("store", shot)).size == (320, 170)
+    w, h = Image.open(_root("store", st["icon"])).size
+    assert w == h and 128 <= w <= 512
+    assert set(st["permissions"]) == {"camera", "microphone", "imu", "network",
+                                      "additional_hardware", "background_service",
+                                      "external_display"}
+
+
+def test_listing_version_matches_the_wallet():
+    import json
+    from core.version import VERSION
+    assert json.load(open(_root("store", "app-builder.json")))["version"] == VERSION
+
+
+def test_activation_knocks_are_drained(monkeypatch):
+    import os
+    import socket
+    import time
+    import app as appmod
+    a, b = socket.socketpair()                       # stands in for systemd's listener
+    srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    path = "/tmp/claude-ic-test.sock"
+    if os.path.exists(path):
+        os.remove(path)
+    srv.bind(path)
+    srv.listen(4)
+    fd = os.dup(srv.fileno())
+    monkeypatch.setenv("LISTEN_PID", str(os.getpid()))
+    monkeypatch.setenv("LISTEN_FDS", "1")
+    real = socket.socket
+
+    def fake_socket(*args, fileno=None, **kw):
+        if fileno == 3:
+            return real(fileno=fd)
+        return real(*args, fileno=fileno, **kw)
+    monkeypatch.setattr(socket, "socket", fake_socket)
+    appmod.drain_activation()
+    knock = real(socket.AF_UNIX)
+    knock.connect(path)
+    knock.settimeout(2)
+    t0 = time.monotonic()
+    data = knock.recv(1)                             # closed by the wallet: empty read
+    assert data == b"" and time.monotonic() - t0 < 2
+    knock.close()
+    srv.close()
+    os.remove(path)
+    a.close()
+    b.close()
+
+
+def test_store_wifi_points_to_the_device_settings(app, store, monkeypatch):  # noqa: F811
+    create_wallet(app)
+    monkeypatch.setattr(app, "wifi_name", lambda: "HomeNet")
+    flow.store_wifi(app)
+    assert app.visible.title == "WI-FI" and app.visible.lines[0] == "On HomeNet."
+    assert any("settings" in ln for ln in app.visible.lines)
+
+
+def test_offline_says_offline_not_vault(app, store, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(type(app), "online", property(lambda self: False))
+    assert app.net_line() == "OFFLINE - NO NETWORK"

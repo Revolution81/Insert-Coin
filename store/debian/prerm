@@ -1,0 +1,9 @@
+#!/bin/sh
+# Close an open session and stop listening for new ones. Stopping the wallet
+# stops the signer too, which forgets the seed.
+set -e
+if [ -d /run/systemd/system ]; then
+    systemctl disable --now insert-coin.socket >/dev/null 2>&1 || true
+    systemctl stop insert-coin-app.service >/dev/null 2>&1 || true
+fi
+exit 0

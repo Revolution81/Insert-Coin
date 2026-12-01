@@ -995,7 +995,7 @@ class App:
 
     def net_line(self) -> str:
         if not self.online:
-            return "VAULT MODE - RADIOS OFF"
+            return "OFFLINE - NO NETWORK" if store() else "VAULT MODE - RADIOS OFF"
         if self.syncing:
             return "SYNCING..."
         if self.net_error:
@@ -1046,7 +1046,7 @@ class App:
         from ui.hardware_flow import status_icons
         typing = self.tr.indicators if screen.mode is Mode.TEXT else None
         level, charging = power.battery()
-        t.status_bar(img, d, mode="ONLINE" if self.online else "VAULT",
+        t.status_bar(img, d, mode="ONLINE" if self.online or store() else "VAULT",
                      battery_frac=level, charging=charging,
                      online=bool(self.wallet and self.wallet.connected), typing=typing,
                      own_server=self.settings.own_server,
@@ -1261,7 +1261,9 @@ def run(png: bool = False):
     # Every start is in Vault mode, radios off, until you choose Online.
     # (Installed, czwallet-vault.service also does this at boot.) CZ_KEEP_RADIOS=1
     # skips it, for development over SSH.
-    if os.environ.get("CZ_KEEP_RADIOS") != "1":
+    if store():
+        drain_activation()                # the launcher's knock that started us
+    elif os.environ.get("CZ_KEEP_RADIOS") != "1":
         try:
             radios.vault_mode()
         except Exception:  # noqa: BLE001 - no permission in a dev checkout: carry on
@@ -1307,6 +1309,28 @@ def run(png: bool = False):
                 screen.show(img if img is not None else app.render(frame))
     finally:
         screen.close()
+
+
+def drain_activation() -> None:
+    """Store edition: the launcher starts a session by connecting to
+    insert-coin.socket, and systemd starts this service for it (nothing in
+    the store edition may start services itself). Every connection is taken
+    and closed, so none is left waiting to start the wallet again once it
+    exits."""
+    import socket
+    if os.environ.get("LISTEN_PID") != str(os.getpid()):
+        return
+    for fd in range(3, 3 + int(os.environ.get("LISTEN_FDS", "0") or 0)):
+        listener = socket.socket(fileno=fd)
+
+        def drain(sock=listener):
+            while True:
+                try:
+                    conn, _ = sock.accept()
+                    conn.close()
+                except OSError:
+                    return
+        threading.Thread(target=drain, daemon=True, name="activation").start()
 
 
 def _release_matters(app, name: str) -> bool:

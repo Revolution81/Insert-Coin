@@ -1,0 +1,53 @@
+#!/bin/sh
+# Insert Coin (store edition), started from M5Stack's launcher.
+#
+# The wallet runs in its own services, each its own user and sandbox
+# (/lib/systemd/system/insert-coin-*.service). Nothing here runs as root,
+# and nothing here starts a service: connecting to insert-coin.socket (group
+# insertcoin) is the knock, and systemd starts the wallet and everything it
+# needs. When the wallet closes (SETUP > EXIT TO MENU), systemd stops the
+# rest too: the signer forgets the seed when it stops.
+#
+# This script only waits for that, and frees the speaker from the desktop's
+# PipeWire in the meantime.
+
+SOCK=/run/insert-coin/session.sock
+APP=insert-coin-app.service
+BL=/sys/class/backlight/backlight
+
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+user_ctl() {
+  if [ "$(id -u)" = 0 ]; then                  # the launcher kept root: the UID 1000 desktop
+    u="$(getent passwd 1000 | cut -d: -f1)"
+    [ -n "$u" ] && runuser -u "$u" -- env XDG_RUNTIME_DIR=/run/user/1000 systemctl --user "$@"
+  else
+    systemctl --user "$@"
+  fi
+}
+
+bright=$(cat "$BL/brightness" 2>/dev/null || echo "")
+done_() {
+  user_ctl start pipewire.socket pipewire-pulse.socket wireplumber.service 2>/dev/null
+  if [ -n "$bright" ] && [ "$bright" != "0" ]; then echo "$bright" > "$BL/brightness" 2>/dev/null; fi
+}
+trap done_ EXIT
+trap 'exit 130' INT TERM HUP
+
+user_ctl stop pipewire-pulse.socket pipewire-pulse.service pipewire.socket pipewire.service wireplumber.service 2>/dev/null
+if [ "$(cat "$BL/brightness" 2>/dev/null || echo 1)" = "0" ]; then
+  cat "$BL/max_brightness" > "$BL/brightness" 2>/dev/null
+fi
+
+if ! python3 -c "import socket,sys; s=socket.socket(socket.AF_UNIX); s.connect(sys.argv[1])" "$SOCK"; then
+  echo "Insert Coin: can't reach $SOCK (is this user in the insertcoin group? log out and in after installing)" >&2
+  exit 1
+fi
+i=0
+until systemctl is-active -q "$APP"; do       # starting: up to 30 s
+  i=$((i + 1)); [ $i -gt 60 ] && { echo "Insert Coin didn't start: journalctl -u 'insert-coin-*'" >&2; exit 1; }
+  sleep 0.5
+done
+while systemctl is-active -q "$APP"; do
+  sleep 1
+done
+exit 0

@@ -23,10 +23,10 @@ its menu, with a screen saying what it does and a QR to the project.
 | Receive, send, history, coins, merge, fee bumps | HARDWARE: secure chip, fingerprint, NFC Cap / Unit (and TAP) |
 | Scanning QR codes (camera), animated PSBTs | CARD BACKUP, EXPORT HISTORY to the card |
 | Multisig, inheritance, miniscript, accounts | SAVE TO USB STICK, SHARE FILES |
-| Tor, your own server, explorer, Wi-Fi joining | PAPER WALLETS and printing |
+| Tor, your own server, explorer | PAPER WALLETS and printing |
 | PINs (duress, wipe, game), login countdown, spending policy, online cap | SAVINGS accounts (vault-only) |
 | Notes & passwords, child seeds, Key Teleport, message signing | SETUP › UPDATE (the Store updates it) |
-| Appearance, sound, screen sleep, COIN INVADERS | |
+| Appearance, sound, screen sleep, COIN INVADERS | Joining Wi-Fi from the wallet (the device's own settings do it) |
 
 ## The security model, unchanged where it counts
 
@@ -43,10 +43,15 @@ generated from them):
 - **power** (`czpower`): the battery gauge and the screen light (I2C and
   GPIO groups, read-only gauge commands).
 
-What changes: nothing has root at run time. The launcher's user (in group
-`insertcoin`) may start and stop the `insert-coin-*` services and nothing
-else (a polkit rule), which is how a session starts from the home screen
-and ends with EXIT TO MENU. The services don't start at boot.
+What changes: nothing has root at run time, and nothing asks the system for
+a permission. A session starts by **socket activation**: the home-screen
+icon runs `/usr/share/APPLaunch/bin/insert-coin`, which connects to
+`/run/insert-coin/session.sock` (only group `insertcoin`, which the
+launcher's user joins at install, may connect). systemd then starts the
+wallet and, through its dependencies, the signer, network, camera and power
+services. When the wallet closes (SETUP › EXIT TO MENU) those stop by
+themselves (`StopWhenUnneeded=yes`), so the signer forgets the seed. Nothing
+starts at boot: only the socket listens.
 
 ## What you give up compared with the Savings edition
 
@@ -72,8 +77,10 @@ sudo apt install ./insert-coin_0.9.2_arm64.deb
 ```
 
 Then open Insert Coin from the home screen. To remove it:
-`sudo apt remove insert-coin` (keeps the wallet's data in
-`/var/lib/insert-coin`; `sudo apt purge insert-coin` erases it, seed included).
+`sudo apt remove insert-coin`. The wallet's data (`/var/lib/insert-coin`,
+the encrypted seed included) is kept on remove and purge alike, so
+uninstalling never loses a wallet by accident: to erase it, use SETUP ›
+WIPE DEVICE in the wallet first.
 
 ## Publishing
 

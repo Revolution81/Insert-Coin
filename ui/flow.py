@@ -390,7 +390,8 @@ class HomeScreen(Screen):
                    TINY, "gold", align="center")
         elif status:
             t.text(d, (W // 2, 144), status[0], TINY, status[1], align="center")
-        t.text(d, (W // 2, 157), "Q SCAN  T TAP  W WALLETS  L LOCK", TINY, "dim", align="center")
+        t.text(d, (W // 2, 157), "Q SCAN  W WALLETS  L LOCK" if store()
+               else "Q SCAN  T TAP  W WALLETS  L LOCK", TINY, "dim", align="center")
         return img
 
 
@@ -1169,6 +1170,18 @@ def _lan_value(app) -> tuple[str, str]:
     return ("CONNECTED", "cyan") if name else ("NO CABLE", "grey")
 
 
+def store_wifi(app):
+    """Store edition: the wallet may not change the device's networks (that
+    takes a system permission the Store doesn't allow), so it uses whichever
+    one the CardputerZero has joined."""
+    name = app.wifi_name() if hasattr(app, "wifi_name") else None
+    app.push(MessageScreen("WI-FI", ([f"On {name}.", ""] if name else ["No Wi-Fi joined.", ""]) + [
+        "Join networks from the",
+        "CardputerZero's own settings:",
+        "the wallet uses whichever one",
+        "it's on (through Tor if on)."]))
+
+
 def lan_info(app):
     name = app.lan_name() if hasattr(app, "lan_name") else None
     if not app.online and store():
@@ -1507,7 +1520,8 @@ def settings_screen(app, at: str | None = None):
              "red" if st["policy"]["locked"] else "green" if st["policy"]["active"] else "grey"),
             ("SERVER", server, host, "green" if s.own_server else "cyan"),
             ("TOR", None, "ON" if s.use_tor else "OFF", "green" if s.use_tor else "red", tor),
-            ("WI-FI", lambda app: wifi_flow(app) if app.online or store() else app.push(MessageScreen(
+            ("WI-FI", lambda app: store_wifi(app) if store() else wifi_flow(app) if app.online
+             else app.push(MessageScreen(
                 "VAULT MODE", ["Go Online first (MODE)."])),
              *_wifi_value(app)),
             ("LAN", lambda app: lan_info(app), *_lan_value(app)),

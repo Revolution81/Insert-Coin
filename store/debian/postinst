@@ -1,0 +1,50 @@
+#!/bin/sh
+# Insert Coin (store edition): users, groups and the data folder.
+# Nothing here starts at boot, and no service runs as root: the launcher's
+# Insert Coin icon starts a session (/usr/share/APPLaunch/bin/insert-coin).
+set -e
+
+DATA=/var/lib/insert-coin
+
+case "$1" in
+configure)
+    # one unprivileged user per process, each with its own group
+    for u in czsigner czapp cznet czscan czpower; do
+        if ! getent passwd "$u" >/dev/null; then
+            adduser --system --group --no-create-home --home /nonexistent \
+                    --shell /usr/sbin/nologin --quiet "$u"
+        fi
+    done
+    for g in i2c gpio czscreen insertcoin; do
+        getent group "$g" >/dev/null || addgroup --system --quiet "$g"
+    done
+    # the app reaches the signer, network and camera services' sockets
+    usermod -aG czsigner,cznet,czscan,audio czapp
+    # the signer draws on the panel and reads the keyboard (the trusted path)
+    usermod -aG input,video,czscreen czsigner
+    # and sets the backlight with whichever group M5Stack's image uses for it
+    BLG="$(stat -c %G /sys/class/backlight/backlight/brightness 2>/dev/null || echo root)"
+    if [ "$BLG" != root ] && getent group "$BLG" >/dev/null; then usermod -aG "$BLG" czsigner; fi
+    usermod -aG video czscan
+    usermod -aG i2c,gpio,czsigner czpower
+    # the launcher's user may open a session (insert-coin.socket's group)
+    LUSER="$(getent passwd 1000 | cut -d: -f1 || true)"
+    [ -n "$LUSER" ] && usermod -aG insertcoin "$LUSER"
+    getent passwd pi >/dev/null && usermod -aG insertcoin pi
+
+    install -d -o root -g root -m 755 "$DATA"
+    install -d -o czsigner -g czsigner -m 700 "$DATA/signer"
+    install -d -o czapp -g czapp -m 700 "$DATA/app"
+    install -d -m 755 /etc/insert-coin
+    echo "CZ_APP_UID=$(id -u czapp)" > /etc/insert-coin/signer.env
+
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload || true
+        # the launcher's icon knocks here to open a session (nothing runs
+        # until it does; see /usr/share/APPLaunch/bin/insert-coin)
+        systemctl enable insert-coin.socket >/dev/null 2>&1 || true
+        systemctl restart insert-coin.socket || true
+    fi
+    ;;
+esac
+exit 0

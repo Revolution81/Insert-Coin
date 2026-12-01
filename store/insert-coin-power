@@ -1,0 +1,43 @@
+#!/bin/sh
+# Insert Coin (store edition): battery gauge and screen light, as the
+# unprivileged user czpower (groups i2c and gpio), while the wallet is open.
+#
+# Battery: Linux drives the fuel gauge (I2C1, 0x55) as a "bq27210", but it's
+# a BQ27220, so /sys/class/power_supply reads the wrong registers. Every 2 s
+# the BQ27220's own standard commands are read (StateOfCharge 0x2C, Voltage
+# 0x08, Current 0x0C, BatteryStatus 0x0A; reads only, nothing is written to
+# the gauge) into $RUNTIME_DIRECTORY/battery for the wallet (core/power.py).
+#
+# Screen light: the signer creates /run/czwallet/screen-off for SCREEN
+# SLEEP; brightness 0 leaves the light on, so its real switch (M5IOE1 line
+# 9, the same one M5Stack's launcher uses) follows that flag.
+OUT="${RUNTIME_DIRECTORY:-/run/insert-coin-power}/battery"
+HERE="$(dirname "$0")"
+
+battery() {
+  while :; do
+    soc=$(i2cget -f -y 1 0x55 0x2c w 2>/dev/null)
+    mv=$(i2cget -f -y 1 0x55 0x08 w 2>/dev/null)
+    ma=$(i2cget -f -y 1 0x55 0x0c w 2>/dev/null)
+    st=$(i2cget -f -y 1 0x55 0x0a w 2>/dev/null)
+    if [ -n "$soc" ] && [ -n "$mv" ] && [ -n "$ma" ]; then
+      soc=$((soc)) mv=$((mv)) ma=$((ma)) st=$((${st:-0}))
+      [ $ma -gt 32767 ] && ma=$((ma - 65536))
+      if [ $soc -le 100 ] && [ $mv -gt 2500 ] && [ $mv -lt 4600 ]; then
+        echo "$soc $mv $ma $st" > "$OUT.new" && mv "$OUT.new" "$OUT"
+      fi
+    fi
+    sleep 2
+  done
+}
+battery &
+
+light_now=1
+while :; do
+  if [ -e /run/czwallet/screen-off ]; then want=0; else want=1; fi
+  if [ "$want" != "$light_now" ]; then
+    python3 "$HERE/cz-light" "$([ "$want" = 1 ] && echo on || echo off)" 2>&1
+    light_now=$want
+  fi
+  sleep 0.5
+done

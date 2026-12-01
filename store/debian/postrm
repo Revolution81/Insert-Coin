@@ -1,0 +1,9 @@
+#!/bin/sh
+# The wallet's data (/var/lib/insert-coin, the encrypted seed included) is
+# kept on remove and purge alike, so uninstalling can never lose a wallet by
+# accident. To erase it: SETUP > WIPE DEVICE in the wallet before removing it.
+set -e
+if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload >/dev/null 2>&1 || true
+fi
+exit 0
