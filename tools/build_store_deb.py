@@ -214,13 +214,19 @@ def vendor(dest: str, cache: str) -> None:
         ver = lock_version(dist)
         fmt = ["--no-binary", ":all:"] if dist == "embit" else ["--only-binary", ":all:",
                                                                  "--platform", "any"]
-        # PyPI only, ignoring pip's config: Raspberry Pi OS adds piwheels,
-        # whose rebuilt files don't match the lock (and are refused below).
+        # PyPI only. Raspberry Pi OS adds piwheels as an extra index in
+        # /etc/pip.conf, and its rebuilt files (same names, other bytes) don't
+        # match the lock: so no pip config file is read at all (--isolated
+        # still reads /etc/pip.conf). A config file named on purpose (e.g. for
+        # a proxy's certificate) is kept; extra indexes from the environment aren't.
+        env = {k: v for k, v in os.environ.items()
+               if k not in ("PIP_EXTRA_INDEX_URL", "PIP_INDEX_URL", "PIP_FIND_LINKS")}
+        env.setdefault("PIP_CONFIG_FILE", os.devnull)
         shutil.rmtree(cache, ignore_errors=True)
         os.makedirs(cache)
-        subprocess.run([sys.executable, "-m", "pip", "download", "-q", "--isolated",
-                        "--no-cache-dir", "--index-url", "https://pypi.org/simple",
-                        "--no-deps", "--dest", cache, *fmt, f"{dist}=={ver}"], check=True)
+        subprocess.run([sys.executable, "-m", "pip", "download", "-q", "--no-cache-dir",
+                        "--index-url", "https://pypi.org/simple", "--no-deps",
+                        "--dest", cache, *fmt, f"{dist}=={ver}"], check=True, env=env)
         stem = dist.replace("-", "_")
         files = [f for f in os.listdir(cache)
                  if f.lower().startswith((dist.lower() + "-", stem.lower() + "-"))
