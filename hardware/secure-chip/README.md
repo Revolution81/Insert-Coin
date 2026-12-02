@@ -1,11 +1,12 @@
-# Secure chip board (v1, untested)
+# Secure chip board (v2, not yet built)
 
-A 24 x 16 mm board that plugs onto the Cardputer Zero's **EXT 2x7 header**
+A 24.3 x 15.6 mm board, in a small snap-together case, that plugs onto the Cardputer Zero's **EXT 2x7 header**
 and gives Insert Coin a **blank ATECC608B** secure chip, for the mode where
 the chip itself counts wrong PINs.
 
-**Status: designed, not yet built.** Prove the same circuit on a breadboard
-first (Adafruit 4314 breakout + MCP1700 + two 1 µF capacitors + two 4.7 kΩ
+**Status: designed, not yet built.** The circuit itself works: it's the
+breadboard below, confirmed on the device (HARDWARE shows the chip as GPIO).
+Build the breadboard version first if you haven't (Adafruit 4314 breakout + MCP1700 + two 1 µF capacitors + two 4.7 kΩ
 pull-ups to 3.3 V + male-to-male jumper wires), then order.
 
 ## Breadboard test first
@@ -65,8 +66,8 @@ starts, and until then the unpowered chip and its pull-ups held those wires
 down: the keyboard and the IO expander never started, and the IO expander
 restarted the Cardputer in a loop (M5 logo, black, M5 logo...). Seen on the
 device, 2026-11-26. On its own bus an unpowered or miswired chip can't stop
-anything from starting. **The board drawing below still routes SDA/SCL to
-pins 8 and 10 and needs the same change before it's ordered.**
+anything from starting. Board v2 is routed to pins 3 and 1; v1 (pins 8/10)
+must not be built.
 
 From M5Stack's schematic (V0.6.1): 5V OUT goes through a load switch
 enabled by the IO expander's **HAT_EN** line. M5Stack's system keeps it off
@@ -81,17 +82,60 @@ Cap off (device powered off) for this board.
 
 ![Assembly: where each part goes](secure-chip-assembly.png)
 
-
 - Parts on the **front** (outside). The **2x7 male header goes on the back**,
-  plastic body against the board, long pins pointing at the Cardputer,
-  soldered on the front.
-- Seen from the front, the pin rows match the label on the Cardputer: odd
-  pins (G26 ... G7) on the row nearest the keyboard (`^ KEYS`), even pins
-  (5V IN, GND, 5V OUT, SDA, SCL, ...) below.
+  plastic body against the board, pins pointing at the Cardputer, soldered
+  on the front. Trim the pin ends on the front to 2 mm or less, or the lid
+  won't close.
+- **The header needs long pins.** Its body sits on the Cardputer's top
+  surface and the sockets start 4 mm down, so the pins must stick out
+  **about 9 mm below the body** (4 mm to reach the sockets, ~5 mm in): a
+  2x7 2.54 mm "long pin" / "extra long" male header of 15 mm or more
+  overall. A standard header (6 mm below the body) only just touches the
+  sockets.
+- Seen from the front with the keyboard side at the top (`^ KEYS` on the
+  lid), the odd pins (G26 ... G7) are the top row and pin 1 is the
+  square pad, top left. In the device's own frame that's the end **away
+  from the microSD slot**; the microSD slot is just past the board's
+  cut-off top-right corner. **Check this on your device before ordering:**
+  look down at the top edge with the screen facing you; pin 1 (the pin you
+  wired SCL to on the breadboard) should be at the right-hand end of the
+  row nearest the screen. If it's at the left-hand end, don't order: the
+  board needs mirroring (tell me).
 - **Power the Cardputer off before plugging it in or out.** The port isn't
   hot-swappable.
-- Check the fit against the microSD slot to the right of the header before
-  ordering. The board extends 1.3 mm past the header's right-hand pins.
+
+## Case (`case/`)
+
+![Case: tray, lid, closed and exploded](case/secure-chip-case.png)
+
+Two printed parts, 27.3 x 18.6 mm and 7.7 mm tall on the device.
+
+- **Tray:** a 2.5 mm floor (the header body's height) with an opening the
+  header body sits in, so the body rests on the Cardputer and the board
+  rests on the floor. Walls round the board. Two pegs: down into the top
+  LEGO holes (4 mm, Ø4.75 for a snug fit in the 4.8 holes) and up through
+  the board's two 5 mm holes. The same holes line up the case, the board
+  and the header pins, and the pegs take the side loads off the pins.
+- **Lid:** drops inside the walls; a bead round its ring snaps into a
+  groove in the walls. Two tubes underneath press the board down round the
+  peg holes (the only spots with no parts), so the board can't lift when
+  you pull the case off. Thumbnail notch on the back edge to open it.
+  `▲ KEYS` on top points at the keyboard side.
+- The footprint stays 0.3 mm clear of the microSD slot, so the card can
+  still go in and out with the chip fitted. It reaches 0.7 mm past the
+  back face of the device.
+- `check_fit.py` models the board, its parts and the device's top edge
+  from the CAD notes and checks that nothing overlaps (all pass). The
+  device numbers come from M5Stack's model, not a real unit: print the
+  tray once and try it on before printing in a nice colour.
+
+**Printing:** PLA or PETG, 0.2 mm layers or finer, 3 walls.
+`secure-chip-case-lid-print.stl` is the lid turned roof-down (no supports).
+The tray prints upright with supports under the floor (the pegs hang below
+it); tree supports from the bed only. If the pegs are too tight in the
+LEGO holes, change `PEG_D_DOWN` in `gen_case.py` and rerun it (it rebuilds
+both parts from the board's outline in `gen_pcb.py`). Snap too stiff or
+too loose: `SNAP` (default 0.35 mm).
 
 ## Files
 
@@ -104,5 +148,7 @@ Cap off (device powered off) for this board.
 | `fab/secure-chip-bom.csv`, `fab/secure-chip-cpl.csv` | parts list and placement, for assembly |
 | `gen_sch.py`, `gen_pcb.py`, `make_fab.sh` | the design is generated by these; `make_fab.sh` rebuilds and re-checks everything |
 | `check_net.py`, `check_pcb.py`, `drc.rpt` | netlist and copper checked against the intended connections; KiCad DRC: 0 violations |
+| `case/gen_case.py`, `case/check_fit.py` | the case (CadQuery 2.x) and its fit check |
+| `case/*.step`, `case/*.stl` | the case parts; `-lid-print.stl` is the lid turned for printing |
 
 Part of Insert Coin; same license as the rest of the repository.

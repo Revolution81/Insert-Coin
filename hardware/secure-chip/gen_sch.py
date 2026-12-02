@@ -29,7 +29,7 @@ LIBS = {
 
 # ref, lib_id, value, footprint, MPN, (x, y), {pin: net or None (no connect)}
 J1_NETS = {str(p): None for p in range(1, 15)}
-J1_NETS.update({"4": "GND", "6": "+5V", "8": "SDA", "10": "SCL"})
+J1_NETS.update({"1": "SCL", "3": "SDA", "4": "GND", "6": "+5V"})
 PARTS = [
     ("J1", "Connector_Generic:Conn_02x07_Odd_Even", "EXT 2x7 to Cardputer Zero",
      "Connector_PinHeader_2.54mm:PinHeader_2x07_P2.54mm_Vertical", "2x7 2.54mm male header",
@@ -106,9 +106,9 @@ for ref, lib_id, value, fp, mpn, (sx, sy), nets in PARTS:
                     f'    (effects (font (size 1.27 1.27)) (justify {just} bottom)) (uuid {uid()}))\n')
 
 notes = [
-    (30.48, 30.48, "Insert Coin secure chip: blank ATECC608B on the Cardputer Zero EXT header"),
-    (30.48, 35.56, "EXT pins used: 4 GND, 6 5V OUT (switched by HAT_EN), 8 G2 SDA, 10 G3 SCL. Pin 2 (5V IN) is never connected."),
-    (30.48, 40.64, "The I2C bus is 3.3 V and shared with the keyboard (0x34), gauge (0x55), codec (0x10), IO expander (0x4F), RTC."),
+    (30.48, 30.48, "Insert Coin secure chip v2: blank ATECC608B on the Cardputer Zero EXT header"),
+    (30.48, 35.56, "EXT pins used: 1 G26 SCL, 3 G23 SDA, 4 GND, 6 5V OUT (switched by HAT_EN). Pin 2 (5V IN) is never connected."),
+    (30.48, 40.64, "A bus of its own (software I2C on GPIO23/26, made by the wallet). Pins 8/10 are the keyboard's bus: never use them."),
     (30.48, 45.72, "A blank ATECC608B answers at 0x60. Its VCC must be 3.3 V so its pull-ups and logic levels match the Pi."),
 ]
 for x, y, txt in notes:
