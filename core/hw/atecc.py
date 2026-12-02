@@ -27,7 +27,9 @@ ADDRESSES = (0x35, 0x60)          # Trust&GO (Unit ID), factory default blank
 I2C_SLAVE = 0x0703
 
 OP_INFO, OP_READ, OP_GENKEY, OP_ECDH, OP_RANDOM = 0x30, 0x02, 0x40, 0x43, 0x1B
-EXEC_MS = {OP_INFO: 2, OP_READ: 2, OP_GENKEY: 120, OP_ECDH: 60, OP_RANDOM: 25}
+EXEC_MS = {OP_INFO: 2, OP_READ: 2, OP_GENKEY: 120, OP_ECDH: 60, OP_RANDOM: 25,
+           0x16: 8, 0x15: 12, 0x28: 14, 0x08: 15, 0x12: 27, 0x17: 33, 0x24: 21,
+           0x47: 30, 0x1C: 50}            # Nonce GenDig CheckMac MAC Write Lock Counter SHA DeriveKey
 STATUS = {0x01: "checkmac failed", 0x03: "parse error", 0x05: "ECC fault",
           0x07: "self test error", 0x0F: "execution error", 0x11: "after wake",
           0xEE: "watchdog", 0xFF: "CRC error"}
@@ -125,13 +127,44 @@ class ATECC:
     def __init__(self, transport):
         self.t = transport
         self._config: bytes | None = None
+        self._session = 0
 
     def _cmd(self, opcode, p1, p2, data=b""):
+        if self._session:                     # inside session(): stay awake
+            return parse_reply(self.t.command(packet(opcode, p1, p2, data), opcode))
         self.t.wake()
         try:
             return parse_reply(self.t.command(packet(opcode, p1, p2, data), opcode))
         finally:
             self.t.sleep()
+
+    def session(self):
+        """Keep the chip awake across several commands: sleeping makes it
+        forget TempKey and any CheckMac authorization, so a multi-step
+        operation (nonce, digest, read) must run inside one session. It's
+        short: the chip's watchdog puts it to sleep after about 1.3 s."""
+        chip = self
+
+        class _S:
+            def __enter__(self_):
+                if not chip._session:
+                    chip.t.wake()
+                chip._session += 1
+                return chip
+
+            def __exit__(self_, *exc):
+                chip._session -= 1
+                if not chip._session:
+                    chip.t.sleep()
+                return False
+        return _S()
+
+    def raw(self, opcode, p1, p2, data=b""):
+        """One command as-is (the blank-chip code builds its own)."""
+        return self._cmd(opcode, p1, p2, data)
+
+    def forget_config(self):
+        self._config = None
 
     def info(self) -> bytes:
         return self._cmd(OP_INFO, 0x00, 0x0000)

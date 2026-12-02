@@ -10,9 +10,9 @@ reversible, and each step is shown to work before the next starts.
 | # | What | Touches the chip? | Status |
 |---|---|---|---|
 | 1 | Log the blank chip's revision and whole config zone (0.9.3) | Reads only | **Done** 2026-12-01 (below) |
-| 2 | Commands (Nonce, GenDig, CheckMac, MAC, Counter, DeriveKey, encrypted Read/Write, Lock) and a simulated chip that follows the same rules, cross-checked against Microchip's CryptoAuthLib and COLDCARD's ae.c | No | **Host maths done** (core/hw/atecc_proto.py: matches CryptoAuthLib's C on 200 random cases, 70 kept as tests). Next: the commands and the simulator's rules |
-| 3 | The config layout as data, checked by tests: the slot plan below, the I2C address kept at 0xC0 (0x60), I2C kept on | No | |
-| 4 | The PIN flows on the simulator: unlock, wrong PINs counting down, the limit reached, duress, brick, unplugging, a copied card | No | |
+| 2 | Commands (Nonce, GenDig, CheckMac, MAC, Counter, DeriveKey, encrypted Read/Write, Lock) and a simulated chip that follows the same rules, cross-checked against Microchip's CryptoAuthLib and COLDCARD's ae.c | No | **Done**: host maths (core/hw/atecc_proto.py, matching CryptoAuthLib's C on 200 random cases); the simulated chip with its rules (core/hw/atecc_sim.py) |
+| 3 | The config layout as data, checked by tests: the slot plan below, the I2C address kept at 0xC0 (0x60), I2C kept on | No | **Done** (core/hw/atecc_layout.py; differs from COLDCARD Mk4's only in the address byte and slots 7 and 10) |
+| 4 | The PIN flows on the simulator: unlock, wrong PINs counting down, the limit reached, duress, brick, unplugging, a copied card | No | **Done except duress** (core/hw/blank_chip.py, tests/test_blank_chip.py). Not yet wired into the signer |
 | 5 | DRY RUN on the device: reads the real chip, shows what would be written, writes nothing | Reads only | |
 | 6 | Write the config zone to chip #1 and read it back byte for byte. Before the lock this can be rewritten | Writes, reversible | Owner present |
 | 7 | Lock the config zone, write the slots, lock the data zone | **Permanent** | Owner present, chip #1 only |
@@ -49,3 +49,25 @@ Read from the breadboard chip by 0.9.3, at 0x60 on the top header (GPIO):
 
 The simulator's blank chip now starts from exactly this config
 (`BLANK_608B_CONFIG` in core/hw/atecc.py).
+
+## Assumptions to confirm on chip #1
+
+The simulator takes the stricter reading wherever Microchip's public
+documents don't settle it (core/hw/atecc_sim.py lists them). Each is
+checked on test chip #1 after its lock, before chip #2 is touched:
+
+1. Each use of the LimitedUse attempt key adds one to Counter0, and the
+   key is refused once Counter0 reaches the match count.
+2. ReqAuth gates using a key, not reading or writing a slot it guards.
+3. CheckMac authorization lasts until the chip sleeps.
+
+## Notes for wiring it into the signer
+
+- The PIN key sent to the chip's HMAC crosses the wires in clear (COLDCARD
+  does the same): derive it separately from the vault key (its own label),
+  so sniffing it gives nothing toward the seed.
+- A SECRET of all zeros means a setup cut short (power lost before the
+  secret was written): treat as not set up.
+- Duress on the chip (slots 7 and 10) is laid out but not built: until it
+  is, a blank-chip wallet has no duress PIN (like binding the M5 chip,
+  which clears it).

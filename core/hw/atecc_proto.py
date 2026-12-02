@@ -149,3 +149,13 @@ def counter_match(value: int) -> bytes:
 def data_p2(slot: int, block: int = 0, offset: int = 0) -> int:
     """Param2 addressing a 32-byte block (or a 4-byte word) of a data slot."""
     return (block << 8) | (slot << 3) | offset
+
+
+def derive_key_roll(parent: bytes, slot: int, sn: bytes, tempkey: bytes, mode: int = 0x00) -> bytes:
+    """DeriveKey (Roll, target = parent): the slot's new value. Used to
+    destroy a key: the TempKey comes from a random nonce nobody keeps."""
+    _check("parent", parent, 32)
+    _check("sn", sn, 9)
+    _check("tempkey", tempkey, 32)
+    return _sha(parent, bytes([OP_DERIVEKEY, mode, slot & 0xFF, slot >> 8, sn[8], sn[0], sn[1]]),
+                bytes(25), tempkey)
