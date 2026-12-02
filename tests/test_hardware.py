@@ -214,7 +214,12 @@ def test_blank_chip_shows_info(app, monkeypatch):  # noqa: F811
     rows = {it[0]: it[2] for it in app.visible.items if len(it) > 2}
     assert rows["SECURE CHIP"] == "GPIO" and rows["M5 SECURE CHIP"] == "NONE"
     chip_menu(app, m5=False)
-    assert isinstance(app.visible, MenuScreen) and app.visible.items[0][0] == "ABOUT BLANK CHIPS"
+    assert isinstance(app.visible, MenuScreen)
+    assert [it[0] for it in app.visible.items] == ["DRY RUN", "ABOUT BLANK CHIPS"]
+    app.visible.sel = 0
+    press(app, "KEY_ENTER")                          # the dry run, through the real signer
+    assert app.visible.title == "DRY RUN" and "nothing was written." in app.visible.lines
+    press(app, "KEY_BACKSPACE")
     with pytest.raises(SignerError):
         app.signer.local.bind_chip(pin="1234")
 
