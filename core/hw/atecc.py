@@ -19,6 +19,7 @@ CRC-16 poly 0x8005, LSB-first, over count..data. Replies: [count][data][crc].
 from __future__ import annotations
 
 import hashlib
+import sys
 import os
 import time
 
@@ -405,6 +406,28 @@ def _sim_singleton(blank: bool) -> SimulatedChip:
     return _SIMS[key]
 
 
+_LOGGED: dict = {}
+
+
+def _log_blank(chip: ATECC, addr: int) -> None:
+    """A blank chip's revision and whole config zone, into the journal (the
+    boot log on a test card), at most once a minute: at start, and again on
+    opening HARDWARE or RESCAN. Read only: the blank-chip setup is checked
+    against what the chip really holds before it writes anything. Nothing
+    secret: a blank chip holds no keys yet."""
+    try:
+        cfg = chip.config()
+        if time.monotonic() - _LOGGED.get(cfg, -1e9) < 60:
+            return
+        _LOGGED[cfg] = time.monotonic()
+        rev = chip.info().hex()
+        print(f"chip: blank ATECC608 at 0x{addr:02x}, revision {rev}, "
+              f"config zone {cfg.hex()}", file=sys.stderr, flush=True)
+    except Exception as e:  # noqa: BLE001
+        print(f"chip: blank ATECC608 at 0x{addr:02x}, config unreadable: {e}",
+              file=sys.stderr, flush=True)
+
+
 def describe(chip: ATECC, addr: int) -> dict:
     try:
         locked = chip.config_locked
@@ -412,6 +435,7 @@ def describe(chip: ATECC, addr: int) -> dict:
     except ChipError as e:
         return {"state": "error", "error": str(e), "address": addr}
     if not locked:
+        _log_blank(chip, addr)
         return {"state": "blank", "address": addr, "serial": serial,
                 "kind": "Blank ATECC608"}
     slot = chip.ecdh_slot()

@@ -2,6 +2,16 @@
 
 Newest first. Version numbers follow `core/version.py`; every release is signed (see `tools/release.py`).
 
+## 0.9.3
+
+- **Blank chip, step 1: read its factory settings** (read only). With a
+  blank ATECC608 found, the signer writes the chip's revision and its whole
+  config zone to the journal, at start and again on opening HARDWARE or
+  RESCAN (at most once a minute), so a test card's boot log shows what the
+  chip really holds before the setup writes anything. A test checks only
+  Read and Info commands are sent. Seen on the device: the blank chip on the
+  breadboard (top header pins 3 and 1) shows as SECURE CHIP: GPIO.
+
 ## 0.9.2: the store edition
 
 - **Insert Coin in M5Stack's Store** (built, not yet tried on the device or

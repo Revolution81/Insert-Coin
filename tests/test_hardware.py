@@ -261,3 +261,19 @@ def test_setup_without_a_chip_asks_nothing(app, monkeypatch):  # noqa: F811
     monkeypatch.setenv("CZ_SE", "none")
     create_wallet(app, pin="1234")                 # straight to the PIN, as before
     assert not app.signer.chip_status()["in_use"]
+
+
+def test_blank_chip_config_is_logged_read_only(capsys, monkeypatch):
+    from core.hw import atecc
+    sim = atecc.SimulatedChip(blank=True)
+    sent = []
+    real = sim.command
+    monkeypatch.setattr(sim, "command", lambda pkt, op: sent.append(op) or real(pkt, op))
+    atecc._LOGGED.clear()
+    chip = atecc.ATECC(sim)
+    assert atecc.describe(chip, 0x60)["state"] == "blank"
+    line = capsys.readouterr().err
+    assert "chip: blank ATECC608 at 0x60" in line and chip.config().hex() in line
+    assert set(sent) <= {atecc.OP_READ, atecc.OP_INFO}          # nothing but reads
+    atecc.describe(chip, 0x60)
+    assert capsys.readouterr().err == ""                         # not again within a minute
