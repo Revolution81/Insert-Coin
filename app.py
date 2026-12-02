@@ -139,7 +139,7 @@ class App:
         import subprocess
         helper = "/usr/local/sbin/cz-backup"
         if store():
-            return                                 # the store edition has no root helper
+            return                                 # the Store build has no root helper
         try:
             if pwd.getpwuid(os.getuid()).pw_name != "czapp" or not os.path.exists(helper):
                 return
@@ -200,7 +200,7 @@ class App:
         import subprocess
         helper = "/usr/local/sbin/cz-backup"
         if store():
-            return False, "no helper in the store edition"
+            return False, "no helper in the Store build"
         try:
             if pwd.getpwuid(os.getuid()).pw_name != "czapp" or not os.path.exists(helper):
                 return False, "no helper"
@@ -250,7 +250,7 @@ class App:
         return lock
 
     def refresh_hardware(self):
-        if store():                                # no add-ons: they need root (docs/STORE_EDITION.md)
+        if store():                                # no add-ons: they need root (docs/SPENDING_EDITION.md)
             self._hw_at = time.monotonic()
             return self.hw
         with self._hwlock():
@@ -1312,9 +1312,9 @@ def run(png: bool = False):
 
 
 def drain_activation() -> None:
-    """Store edition: the launcher starts a session by connecting to
+    """Spending Edition (Store build): the launcher starts a session by connecting to
     insert-coin.socket, and systemd starts this service for it (nothing in
-    the store edition may start services itself). Every connection is taken
+    the Store build may start services itself). Every connection is taken
     and closed, so none is left waiting to start the wallet again once it
     exits."""
     import socket

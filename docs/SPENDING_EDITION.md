@@ -1,9 +1,18 @@
-# The store edition
+# Spending Edition (M5Stack Store)
 
-Insert Coin for M5Stack's CardputerZero Store: the **Spending edition**,
-installed and updated from the Store, with **nothing running as root**. It's
-a full hot wallet for small amounts, and a way to try Insert Coin before
-burning the Savings edition (the wallet image) to a card.
+Insert Coin comes in two editions, named for what they're for:
+
+- **Savings Edition**: the wallet image. The device boots into Insert Coin
+  and runs nothing else; every radio can be switched off; the add-ons work.
+- **Spending Edition**: an app next to M5Stack's other apps, from M5Stack's
+  CardputerZero Store, for small amounts.
+
+This page is about the Spending Edition as the Store gets it, its **Store
+build**: installed and updated from the Store, with **nothing running as
+root**. It's a full hot wallet for small amounts, and a way to try Insert
+Coin before burning the Savings Edition to a card. (`deploy/install.sh
+--app` installs the same edition by hand, with its root helpers: for
+development.)
 
 Built by `tools/build_store_deb.py` into `build/insert-coin_<version>_arm64.deb`;
 the Store listing is `store/app-builder.json`.
@@ -11,13 +20,13 @@ the Store listing is `store/app-builder.json`.
 ## Why it's different
 
 The Store rejects any app with a root service, and its reviewers expect
-none at all. The Savings edition and the hand-installed app mode use root
+none at all. The Savings Edition and the hand-installed Spending Edition use root
 in a few narrow helpers (sudo rules for radios, card copies, file sharing,
-updates, the add-on ports, the power chip). The store edition has none of
+updates, the add-on ports, the power chip). The Store build has none of
 them, so whatever needs root is left out and shows **SAVINGS** in gold in
 its menu, with a screen saying what it does and a QR to the project.
 
-| Kept | Left out (Savings edition only) |
+| Kept | Left out (Savings Edition only) |
 |---|---|
 | Create / restore (words, dice, SeedQR, split shares, Seed XOR, xprv) | VAULT MODE: every radio off, signing by QR or SD card |
 | Receive, send, history, coins, merge, fee bumps | HARDWARE: secure chip, fingerprint, NFC Cap / Unit (and TAP) |
@@ -53,14 +62,14 @@ services. When the wallet closes (SETUP › EXIT TO MENU) those stop by
 themselves (`StopWhenUnneeded=yes`), so the signer forgets the seed. Nothing
 starts at boot: only the socket listens.
 
-## What you give up compared with the Savings edition
+## What you give up compared with the Savings Edition
 
 - **Radios stay on**: the wallet runs online, on whatever network the
   CardputerZero has joined. That's what a spending wallet is, but it's why
   savings belong on the wallet image.
 - **Updates come from the Store**, signed by M5Stack's package repository,
   not by the project's release key. Whoever controls that repository could
-  ship a version of this app. (The Savings edition installs only releases
+  ship a version of this app. (The Savings Edition installs only releases
   signed with key `d1b3b27e99714b0a`.)
 - **Python packages come from Debian** (python3-cryptography, -argon2, -pil,
   -qrcode, -pyzbar, -evdev), signed by Debian's archive, instead of the

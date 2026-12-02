@@ -57,9 +57,9 @@ def welcome(app):
 
 
 SPENDING_LINES = [
-    "This is the spending edition, run from M5Stack's launcher.",
+    "This is the Spending Edition, run from M5Stack's launcher.",
     "Other apps on this device could reach it while it's open.",
-    "Keep only spending money here. For savings, use the Insert Coin wallet image.",
+    "Keep only spending money here. For savings, use the Savings Edition (the wallet image).",
 ]
 STORE_LINES = ["(SETUP › SAVINGS EDITION has the link.)"]
 
@@ -1098,7 +1098,7 @@ def consolidate_flow(app, chosen: list[str]):
 
 # =============================================================== modes
 def mode_screen(app):
-    """MODE on the home screen. The store edition has no Vault mode: it can't
+    """MODE on the home screen. The Spending Edition from the Store has no Vault mode: it can't
     switch the radios off without a root helper."""
     if store():
         from .savings_flow import savings_only
@@ -1171,7 +1171,7 @@ def _lan_value(app) -> tuple[str, str]:
 
 
 def store_wifi(app):
-    """Store edition: the wallet may not change the device's networks (that
+    """Spending Edition (Store build): the wallet may not change the device's networks (that
     takes a system permission the Store doesn't allow), so it uses whichever
     one the CardputerZero has joined."""
     name = app.wifi_name() if hasattr(app, "wifi_name") else None
@@ -1498,8 +1498,9 @@ def settings_screen(app, at: str | None = None):
         appearance_menu(app)
 
     def about(app):
-        app.push(MessageScreen("ABOUT", [f"Insert Coin {VERSION}"
-                                         + (" (store edition)" if store() else ""),
+        from .title import edition
+        name = {"spending": "Spending Edition", "savings": "Savings Edition"}.get(edition())
+        app.push(MessageScreen("ABOUT", [f"Insert Coin {VERSION}"] + ([name] if name else []) + [
                                          f"Network {app.settings.network}",
                                          f"Fingerprint {app.fingerprint}",
                                          f"Server {app.settings.server[:28]}"]))

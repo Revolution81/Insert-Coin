@@ -1,5 +1,5 @@
 #!/bin/sh
-# Insert Coin (store edition), started from M5Stack's launcher.
+# Insert Coin (Spending Edition, Store build), started from M5Stack's launcher.
 #
 # The wallet runs in its own services, each its own user and sandbox
 # (/lib/systemd/system/insert-coin-*.service). Nothing here runs as root,

@@ -2,6 +2,22 @@
 
 Newest first. Version numbers follow `core/version.py`; every release is signed (see `tools/release.py`).
 
+## 0.9.5: the two editions, by name
+
+- **Savings Edition** (the wallet image) and **Spending Edition** (the app,
+  from M5Stack's Store) everywhere: ABOUT names the edition under the
+  version, and the README, SECURITY.md, the site, the booklet and the Store
+  listing use the two names. "Store edition" is gone: the Store is where
+  the Spending Edition comes from, its *Store build*
+  (docs/SPENDING_EDITION.md, was STORE_EDITION.md). `install.sh --app`
+  installs the same edition by hand, for development.
+- **Spending Edition build**: the four bundled Python packages come from
+  PyPI only. On the device, Raspberry Pi OS's /etc/pip.conf adds piwheels,
+  whose rebuilt copy of shamir-mnemonic has other bytes: the build refused
+  it (its SHA-256 isn't in requirements.lock), as it should. pip now reads
+  no config file for these downloads. Confirmed on the device: it builds
+  and installs, and opens from the home screen.
+
 ## 0.9.4
 
 - **Blank chip: DRY RUN** (SETUP › DEVICE › HARDWARE › SECURE CHIP, on a

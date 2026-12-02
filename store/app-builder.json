@@ -1,13 +1,16 @@
 {
   "package_name": "insert-coin",
-  "version": "0.9.4",
+  "version": "0.9.5",
   "app_name": "Insert Coin",
   "bin_name": "insert-coin",
-  "description": "Bitcoin spending wallet (store edition)",
+  "description": "Bitcoin wallet for small amounts (Spending Edition)",
   "store": {
-    "summary": "Video game-themed Bitcoin wallet. Spending edition: small amounts only.",
-    "description": "Insert Coin is a Bitcoin wallet styled like an old arcade game. This is its spending edition: send, receive and scan QR codes, sync over Tor or your own node, multisig, PINs and a daily cap.\n\nYour keys live in their own sandboxed signer, which owns the screen and keyboard while you type your PIN or confirm a payment. The network, the camera and the menus each run as separate users. Nothing runs as root.\n\nKeep only small amounts here: the device is online and shares it with other apps. The Savings edition (a free wallet image for a microSD card) adds a radios-off Vault mode, M5Stack's secure chip, fingerprint unlock, NFC cards, backups and signed updates. Your 12 or 24 words restore the same wallet there.\n\nBeta, with no outside security review yet. Write your words down on paper.",
-    "categories": ["Security", "Lifestyle"],
+    "summary": "Video game-themed Bitcoin wallet. Spending Edition: small amounts only.",
+    "description": "Insert Coin is a Bitcoin wallet styled like an old arcade game. This is its Spending Edition: send, receive and scan QR codes, sync over Tor or your own node, multisig, PINs and a daily cap.\n\nYour keys live in their own sandboxed signer, which owns the screen and keyboard while you type your PIN or confirm a payment. The network, the camera and the menus each run as separate users. Nothing runs as root.\n\nKeep only small amounts here: the device is online and shares it with other apps. The Savings Edition (a free wallet image for a microSD card) adds a radios-off Vault mode, M5Stack's secure chip, fingerprint unlock, NFC cards, backups and signed updates. Your 12 or 24 words restore the same wallet there.\n\nBeta, with no outside security review yet. Write your words down on paper.",
+    "categories": [
+      "Security",
+      "Lifestyle"
+    ],
     "screenshots": [
       "screenshots/1-title.png",
       "screenshots/2-home.png",
@@ -19,7 +22,10 @@
     "icon": "icon.png",
     "license": "PolyForm-Strict-1.0.0",
     "source_repo": "https://github.com/Revolution81/Insert-Coin",
-    "author": { "github": "Revolution81", "display_name": "Revolution81" },
+    "author": {
+      "github": "Revolution81",
+      "display_name": "Revolution81"
+    },
     "share_code": "COIN",
     "permissions": {
       "camera": true,

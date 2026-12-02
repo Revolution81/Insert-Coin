@@ -1,8 +1,8 @@
 """
-Which Insert Coin this is. The store edition (CZ_STORE=1, set by its
-services) runs with no root helpers at all, so whatever needs one is left
-out: those menu items say SAVINGS and explain what the Savings edition (the
-wallet image) does there. See docs/STORE_EDITION.md.
+Which Insert Coin this is. The Spending Edition's Store build
+(CZ_STORE=1, set by its services) runs with no root helpers at all, so whatever needs one is left
+out: those menu items say SAVINGS and explain what the Savings Edition (the
+wallet image) does there. See docs/SPENDING_EDITION.md.
 """
 from __future__ import annotations
 
@@ -61,18 +61,18 @@ SAVINGS_ONLY: dict[str, tuple[str, list[str]]] = {
 }
 
 # Shown at the end of each SAVINGS screen and on SETUP › SAVINGS EDITION.
-WHERE = ["In the Savings edition: the",
+WHERE = ["In the Savings Edition: the",
          "wallet image for a microSD",
          "card. Free, same wallet, your",
          "words restore it there.",
          "OK: the link as a QR."]
 
-ABOUT = ["This is the STORE edition:",
-         "a spending wallet that runs",
-         "with M5Stack's launcher, for",
-         "small amounts.",
+ABOUT = ["This is the SPENDING EDITION:",
+         "a wallet for small amounts",
+         "that runs with M5Stack's",
+         "launcher and its other apps.",
          "",
-         "The SAVINGS edition is the",
+         "The SAVINGS EDITION is the",
          "wallet image: the device",
          "runs nothing else, every",
          "radio can be switched off,",

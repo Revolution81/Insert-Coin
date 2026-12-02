@@ -1,5 +1,5 @@
 #!/bin/sh
-# Insert Coin (store edition): users, groups and the data folder.
+# Insert Coin (Spending Edition, Store build): users, groups and the data folder.
 # Nothing here starts at boot, and no service runs as root: the launcher's
 # Insert Coin icon starts a session (/usr/share/APPLaunch/bin/insert-coin).
 set -e

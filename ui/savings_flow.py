@@ -1,5 +1,6 @@
 """
-Store edition: the screens for what only the Savings edition has
+Spending Edition (Store build): the screens for what only the Savings
+Edition has
 (core/edition.py). Each says what the feature does, then OK shows the
 project's link as a QR to scan with a phone.
 """
@@ -45,17 +46,17 @@ def savings_action(feature: str):
 
 
 def savings_edition(app):
-    """SETUP › SAVINGS EDITION: what the full edition adds."""
+    """SETUP › SAVINGS EDITION: what the Savings Edition adds."""
     app.push(SavingsScreen("SAVINGS EDITION", ABOUT))
 
 
 def store_update(app):
-    """SETUP › UPDATE in the store edition: the Store does it."""
+    """SETUP › UPDATE in the Spending Edition's Store build: the Store does it."""
     app.push(MessageScreen("UPDATE", [
         "Updates come from M5Stack's",
         "Store: open Store on the",
         "home screen.",
         "",
-        "The Savings edition installs",
+        "The Savings Edition installs",
         "only releases signed with",
         "the project's own key."]))

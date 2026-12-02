@@ -1,5 +1,5 @@
 #!/bin/sh
-# Insert Coin (store edition): battery gauge and screen light, as the
+# Insert Coin (Spending Edition, Store build): battery gauge and screen light, as the
 # unprivileged user czpower (groups i2c and gpio), while the wallet is open.
 #
 # Battery: Linux drives the fuel gauge (I2C1, 0x55) as a "bq27210", but it's

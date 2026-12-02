@@ -122,7 +122,7 @@ def test_root_helper_never_called(app, store, monkeypatch):  # noqa: F811
     ran = []
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: ran.append(a) or None)
     monkeypatch.setattr(subprocess, "Popen", lambda *a, **k: ran.append(a) or None)
-    assert app._root("grove-i2c") == (False, "no helper in the store edition")
+    assert app._root("grove-i2c") == (False, "no helper in the Store build")
     app.system_steps()
     assert ran == []
 
@@ -262,3 +262,13 @@ def test_store_wifi_points_to_the_device_settings(app, store, monkeypatch):  # n
 def test_offline_says_offline_not_vault(app, store, monkeypatch):  # noqa: F811
     monkeypatch.setattr(type(app), "online", property(lambda self: False))
     assert app.net_line() == "OFFLINE - NO NETWORK"
+
+
+@pytest.mark.parametrize("ed,name", [("spending", "Spending Edition"), ("savings", "Savings Edition")])
+def test_about_names_the_edition(app, monkeypatch, ed, name):  # noqa: F811
+    monkeypatch.setenv("CZ_EDITION", ed)
+    create_wallet(app)
+    open_setup(app)
+    shown = open_item(app, "ABOUT")
+    assert shown.lines[0].startswith("Insert Coin ") and shown.lines[1] == name
+    assert not any("store edition" in ln.lower() for ln in shown.lines)

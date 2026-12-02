@@ -1,9 +1,9 @@
 """
-Build the store edition's .deb for M5Stack's CardputerZero Store.
+Build the Spending Edition's .deb for M5Stack's CardputerZero Store.
 
     python3 tools/build_store_deb.py          -> build/insert-coin_<version>_arm64.deb
 
-What goes in (docs/STORE_EDITION.md has the why):
+What goes in (docs/SPENDING_EDITION.md has the why):
   /usr/share/APPLaunch/apps/insert-coin/    the wallet's code, plus vendor/
                                             (embit, shamir-mnemonic, qrcode,
                                             pyzbar: pure Python, each checked
@@ -63,7 +63,7 @@ def unit_name(old: str) -> str:
 
 
 def store_unit(name: str, text: str) -> str:
-    """deploy/<name>.service, made into the store edition's version."""
+    """deploy/<name>.service, made into the Spending Edition's Store build."""
     out = []
     section = None
     for line in text.splitlines():
@@ -118,17 +118,17 @@ def store_unit(name: str, text: str) -> str:
             if name == "czwallet":
                 out.append("Environment=CZ_BATTERY=/run/insert-coin-power/battery")
                 out.append("NoNewPrivileges=yes")      # no sudo, ever
-    text = (f"# Insert Coin, store edition: made from deploy/{name}.service by\n"
+    text = (f"# Insert Coin, Spending Edition (Store build): made from deploy/{name}.service by\n"
             "# tools/build_store_deb.py (same user and sandbox; no root helper,\n"
             "# not started at boot: the launcher's icon starts a session).\n"
             + re.sub(r"\n{3,}", "\n\n", "\n".join(out)).rstrip() + "\n")
-    text = text.replace("Description=Insert Coin", "Description=Insert Coin (store edition)", 1)
+    text = text.replace("Description=Insert Coin", "Description=Insert Coin (Spending Edition)", 1)
     assert "User=" in text and "User=root" not in text
     return text
 
 
 POWER_UNIT = f"""[Unit]
-Description=Insert Coin (store edition): battery gauge and screen light
+Description=Insert Coin (Spending Edition): battery gauge and screen light
 # Started and stopped with the wallet (insert-coin-app.service wants it).
 StopWhenUnneeded=yes
 
@@ -166,7 +166,7 @@ CapabilityBoundingSet=
 
 
 SOCKET_UNIT = """[Unit]
-Description=Insert Coin (store edition): the launcher's icon opens a session here
+Description=Insert Coin (Spending Edition): the launcher's icon opens a session here
 
 [Socket]
 # Connecting is the whole message: systemd starts the wallet (and through
@@ -269,7 +269,7 @@ def copy_code(dest: str) -> None:
     for f in ("app.py", "LICENSE", "SECURITY.md", "THIRD_PARTY_NOTICES.md"):
         if os.path.exists(os.path.join(ROOT, f)):
             shutil.copy2(os.path.join(ROOT, f), os.path.join(dest, f))
-    shutil.copy2(os.path.join(ROOT, "docs", "STORE_EDITION.md"), os.path.join(dest, "STORE_EDITION.md"))
+    shutil.copy2(os.path.join(ROOT, "docs", "SPENDING_EDITION.md"), os.path.join(dest, "SPENDING_EDITION.md"))
     os.makedirs(os.path.join(dest, "store"))
     shutil.copy2(os.path.join(ROOT, "store", "insert-coin-power"), os.path.join(dest, "store"))
     shutil.copy2(os.path.join(ROOT, "deploy", "cz-light"), os.path.join(dest, "store", "cz-light"))
@@ -299,7 +299,7 @@ Recommends: {RECOMMENDS}
 Section: utils
 Priority: optional
 Homepage: https://github.com/Revolution81/Insert-Coin
-Description: Insert Coin: Bitcoin spending wallet (store edition)
+Description: Insert Coin Spending Edition: a Bitcoin wallet for small amounts
  A video game-themed Bitcoin wallet for the CardputerZero. The keys live in
  their own sandboxed signer, which also owns the screen and keyboard; the
  network, the camera and the menus each run as separate users. Nothing runs

@@ -134,19 +134,21 @@ On Windows, put paths with spaces in quotes: `cd "C:\Users\you\Insert Coin"`.
 
 Insert Coin comes in two editions. **Pick by how much money it will hold.**
 
-| | **Savings edition** | **Spending edition** |
+| | **Savings Edition** | **Spending Edition** |
 |---|---|---|
 | What it is | A wallet image: the device boots into Insert Coin and runs nothing else | An app in M5Stack's launcher, next to your other apps |
+| Where from | This project's releases page, burned to a microSD card | M5Stack's CardputerZero Store |
 | For | Savings, real amounts | Spending money only, like cash in a pocket |
-| Other apps on the device | None | Anything you install from M5Stack's store, which could reach the wallet while it's open |
-| How it's labelled | **SAVINGS WALLET** on the title screen, *Savings* in the file name | **SPENDING WALLET** on the title screen, *Insert Coin Spending* in the launcher |
+| Other apps on the device | None | Anything you install from M5Stack's Store, which could reach the wallet while it's open |
+| Extras | Vault mode (every radio off), secure chip, fingerprint, NFC cards, card and USB backups, paper wallets, signed updates | Shown in its menus marked SAVINGS, with a link here |
+| How it's labelled | **SAVINGS WALLET** on the title screen, *Savings* in the file name | **SPENDING WALLET** on the title screen, **Insert Coin** in the launcher and the Store |
 
 The wallet inside is the same: the signer in its own locked-down process,
-Vault mode at every start, your PIN and spending rules. The difference is
-what else shares the device. [SECURITY.md](SECURITY.md#app-mode) has the
-details.
+your PIN and spending rules, and your 12 or 24 words restore either one. The
+difference is what else shares the device. [SECURITY.md](SECURITY.md#app-mode)
+has the details.
 
-### Savings edition
+### Savings Edition
 
 **Wallet image (recommended).** Burn
 `Insert-Coin-Savings-<version>-cardputerzero.img.xz` from the releases page
@@ -177,20 +179,30 @@ afterwards: the log can name your Wi-Fi network.
 **Or on the card you already have:** `sudo sh deploy/install.sh --dedicated`,
 then `sudo reboot`. `sudo sh deploy/uninstall.sh` brings the launcher back.
 
-### Spending edition
+### Spending Edition
 
-Keeps the CardputerZero home screen; **Insert Coin Spending** gets an icon
-there. Over SSH:
+From M5Stack's CardputerZero Store, once it's published there: open
+**Store** on the home screen and install **Insert Coin**. The Store keeps it
+updated. Nothing in it runs as root, so a few things are left out and say
+SAVINGS in its menus ([docs/SPENDING_EDITION.md](docs/SPENDING_EDITION.md)).
+
+**Before it's in the Store, or to build it yourself**, over SSH on a card
+with M5Stack's OS:
 ```
-sudo apt-get install -y git
+sudo apt install -y git python3-pip
 git clone https://github.com/Revolution81/Insert-Coin.git
-cd Insert-Coin && sudo sh deploy/install.sh --app
+cd Insert-Coin && python3 tools/build_store_deb.py
+sudo apt install ./build/insert-coin_*_arm64.deb
 ```
-Opening the icon starts the wallet in Vault mode; SETUP › EXIT TO MENU locks
-it, stops every wallet service and puts Wi-Fi back as it was.
-To update: `cd ~/Insert-Coin && git pull && sudo sh deploy/install.sh --app`
-(quick after the first time: steps already done are skipped).
-`sudo sh deploy/uninstall.sh` removes it. Keep only spending money on it.
+The **Insert Coin** icon appears on the home screen. `sudo apt remove
+insert-coin` removes it; the wallet's data stays until you use WIPE DEVICE
+first. Keep only spending money on it.
+
+**For development**, `sudo sh deploy/install.sh --app` installs the same
+edition by hand with its root helpers (Vault mode, backups and updates work
+there): **Insert Coin Spending** in the launcher. To update: `cd
+~/Insert-Coin && git pull && sudo sh deploy/install.sh --app`;
+`sudo sh deploy/uninstall.sh` removes it.
 
 The installer creates the service users, installs the code under
 `/opt/czwallet-releases/<version>` with a Python venv, the data folders, the
@@ -265,8 +277,8 @@ tests/                 python3 -m pytest tests
   limit the damage.
 - SD cards remap blocks, so wiping can't promise every old copy is gone.
   Treat a lost card as exposed to the offline attack above.
-- Keep real savings on the savings edition, in Vault mode, or in a multisig
-  where this device is one key. The spending edition is for spending money.
+- Keep real savings on the Savings Edition, in Vault mode, or in a multisig
+  where this device is one key. The Spending Edition is for spending money.
 
 ## Donate
 

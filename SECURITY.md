@@ -539,11 +539,18 @@ the battery gauge and switches the screen light for SCREEN SLEEP.
 
 ## App mode
 
-App mode is the **spending edition**; the wallet image and `--dedicated`
-install are the **savings edition**. The title screen says SPENDING WALLET or
-SAVINGS WALLET, the launcher icon is *Insert Coin Spending*, the image file
-name has *Savings* in it, and in app mode the wallet shows a SPENDING WALLET
-notice before a seed is created or restored.
+App mode is the **Spending Edition**; the wallet image and `--dedicated`
+install are the **Savings Edition**. The title screen says SPENDING WALLET or
+SAVINGS WALLET, the image file name has *Savings* in it, and in app mode the
+wallet shows a SPENDING WALLET notice before a seed is created or restored.
+
+The Spending Edition comes two ways. From **M5Stack's Store** (its Store
+build, docs/SPENDING_EDITION.md) it has no root helper and no sudo rule at
+all: a session starts by socket activation, the services stop by themselves
+when the wallet closes, and what needs root (Vault mode, add-ons, card
+copies, updates) is left out; updates come from M5Stack's package
+repository. **By hand** (`deploy/install.sh --app`, for development) it
+keeps the root helpers described below.
 
 `deploy/install.sh --app` runs Insert Coin from M5Stack's launcher instead of
 at boot. The wallet's own isolation is the same (separate users for the
@@ -562,8 +569,8 @@ not dedicated:
 - The panel keeps its usual `video` group so the launcher can draw; the
   signer joins that group instead of owning a private one.
 
-Use the spending edition for spending money only. Keep savings on the
-savings edition, or in a multisig where this device is one key.
+Use the Spending Edition for spending money only. Keep savings on the
+Savings Edition, or in a multisig where this device is one key.
 
 Things that lower the risk in app mode: install only apps you trust, change
 the default SSH password or turn SSH off, and exit the wallet when you're
