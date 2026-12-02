@@ -210,13 +210,17 @@ def vendor(dest: str, cache: str) -> None:
     """The pure-Python packages Debian doesn't have (or has older), from
     PyPI, each file checked against requirements.lock before use."""
     hashes = lock_hashes()
-    os.makedirs(cache, exist_ok=True)
     for dist, module in VENDORED.items():
         ver = lock_version(dist)
         fmt = ["--no-binary", ":all:"] if dist == "embit" else ["--only-binary", ":all:",
                                                                  "--platform", "any"]
-        subprocess.run([sys.executable, "-m", "pip", "download", "-q", "--no-deps",
-                        "--dest", cache, *fmt, f"{dist}=={ver}"], check=True)
+        # PyPI only, ignoring pip's config: Raspberry Pi OS adds piwheels,
+        # whose rebuilt files don't match the lock (and are refused below).
+        shutil.rmtree(cache, ignore_errors=True)
+        os.makedirs(cache)
+        subprocess.run([sys.executable, "-m", "pip", "download", "-q", "--isolated",
+                        "--no-cache-dir", "--index-url", "https://pypi.org/simple",
+                        "--no-deps", "--dest", cache, *fmt, f"{dist}=={ver}"], check=True)
         stem = dist.replace("-", "_")
         files = [f for f in os.listdir(cache)
                  if f.lower().startswith((dist.lower() + "-", stem.lower() + "-"))
