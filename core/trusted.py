@@ -29,7 +29,7 @@ from .vault import _atomic_write
 
 SAFE = {"status", "public_info", "account_info", "account_rules", "backup_tag", "make_backup",
         "lock", "describe", "list_multisig",
-        "check_multisig", "remove_multisig", "chip_status", "touch", "shorten_auto_lock",
+        "check_multisig", "remove_multisig", "chip_status", "chip_dry_run", "touch", "shorten_auto_lock",
         "policy_info", "set_screen_sleep", "main_seed", "cosign_status", "sign_payjoin", "payjoin_params",
         "nfc_unit_xfer", "nfc_unit_close"}
 

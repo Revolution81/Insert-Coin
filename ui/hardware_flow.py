@@ -180,6 +180,12 @@ def chip_menu(app, m5: bool = True):
         info += ["Your seed needs the chip,", "but it isn't connected."]
     elif state == "blank":
         info += ["A blank chip can enforce a", "hard PIN-try limit itself."]
+
+        def dry_run(app):
+            app.job("READING CHIP...", app.signer.chip_dry_run,
+                    lambda app, r: app.push(MessageScreen(
+                        "DRY RUN", r["lines"], border="cyan" if r["ok"] else "red")))
+        items.append(("DRY RUN", dry_run, "READ ONLY", "grey"))
         items.append(("ABOUT BLANK CHIPS", lambda app: app.push(MessageScreen("BLANK CHIP", [
             "Setting a blank chip up is",
             "permanent (its config locks",

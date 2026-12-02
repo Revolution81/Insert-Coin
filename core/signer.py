@@ -266,6 +266,48 @@ class Signer:
         st["in_use"] = bool(self.vault.exists() and self.vault.info().get("secure_chip"))
         return st
 
+    def chip_dry_run(self) -> dict:
+        """Read a blank chip and say what the setup would write: reads
+        only, nothing is written or locked (docs/BLANK_CHIP.md, step 5).
+        No PIN needed. The full plan also goes to the journal (a test
+        card's boot log) so it can be checked byte for byte."""
+        import sys
+        from .hw import atecc, atecc_layout as L, blank_chip
+        chip = None
+        if os.environ.get("CZ_SE") == "sim-blank":
+            chip = atecc.open_chip()[0]
+        else:
+            for c, st in atecc.scan_chips():
+                if st.get("state") == "blank":
+                    chip = c
+                    break
+        if chip is None:
+            return {"ok": False, "lines": ["No blank chip found.", "",
+                                           "Plug it in, then RESCAN."]}
+        current, planned, problems = blank_chip.plan(chip)
+        changed = [i for i in range(128) if current[i] != planned[i]]
+        print(f"chip: dry run: current {current.hex()}", file=sys.stderr, flush=True)
+        print(f"chip: dry run: planned {planned.hex()}", file=sys.stderr, flush=True)
+        print(f"chip: dry run: would change bytes {changed}; problems {problems}",
+              file=sys.stderr, flush=True)
+        rev = current[4:8].hex()
+        lines = [f"Chip: ATECC608 rev {rev[-4:]}.",
+                 f"SN {current[0:4].hex()}{current[8:13].hex()}",
+                 "Config and data: unlocked." if current[86:88] == b"\x55\x55"
+                 else "ALREADY LOCKED.", ""]
+        if problems:
+            lines += ["SETUP WOULD STOP:"] + [p[:30] for p in problems]
+        else:
+            lines += [f"Would write {len(changed)} config bytes:",
+                      "I2C address stays 0x60,",
+                      f"try limit {L.TRY_LIMIT} wrong PINs,",
+                      "a secret only the right PIN",
+                      "reads, paired to this device.",
+                      "", "Then it would lock the chip:",
+                      "PERMANENT.", "", "This was a dry run:",
+                      "nothing was written."]
+        return {"ok": not problems, "lines": lines, "changed": changed}
+
     def chip_entropy(self) -> bytes:
         """Random bytes from the secure chip, if one is connected (else b"")."""
         from .hw.atecc import chip_entropy

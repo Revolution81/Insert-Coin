@@ -1,6 +1,6 @@
 {
   "package_name": "insert-coin",
-  "version": "0.9.3",
+  "version": "0.9.4",
   "app_name": "Insert Coin",
   "bin_name": "insert-coin",
   "description": "Bitcoin spending wallet (store edition)",

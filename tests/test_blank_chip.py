@@ -193,3 +193,69 @@ def test_set_up_needs_a_blank_chip():
     sim, wire, chip, bc, secret = ready()
     with pytest.raises(ChipError, match="already locked"):
         B.set_up(chip, PIN)
+
+
+# --------------------------------------------------------------- dry run
+def test_dry_run_reads_only_and_says_what_it_would_do(monkeypatch, capsys):
+    from core.hw import atecc
+    from core.signer import Signer
+    monkeypatch.setenv("CZ_SE", "sim-blank")
+    sim = atecc._sim_singleton(True)
+    before = (bytes(sim.cfg), sim.calls) if hasattr(sim, "cfg") else None
+    r = Signer.chip_dry_run(object.__new__(Signer))
+    assert r["ok"], r
+    text = "\n".join(r["lines"])
+    assert "I2C address stays 0x60" in text and "nothing was written" in text
+    assert r["changed"] and 16 not in r["changed"]           # the address byte untouched
+    assert all(len(line) <= 30 for line in r["lines"])
+    err = capsys.readouterr().err
+    assert "chip: dry run: planned" in err
+    if before:
+        assert bytes(sim.cfg) == before[0]                   # nothing written
+
+
+def test_dry_run_without_a_chip(monkeypatch):
+    from core.signer import Signer
+    monkeypatch.setenv("CZ_SE", "none")
+    monkeypatch.setattr("core.hw.atecc.scan_chips", lambda: [])
+    r = Signer.chip_dry_run(object.__new__(Signer))
+    assert not r["ok"] and r["lines"][0] == "No blank chip found."
+
+
+def test_dry_run_on_the_hardware_screen(monkeypatch):
+    from test_app import app as _app  # noqa: F401
+    from ui import hardware_flow
+    from ui.widgets import MessageScreen
+    from core import config
+    calls = []
+
+    class FakeSigner:
+        def chip_dry_run(self):
+            calls.append(1)
+            return {"ok": True, "lines": ["Would write 1 config bytes:"], "changed": [20]}
+
+    class App:
+        def __init__(self):
+            self.stack, self.signer = [], FakeSigner()
+            blank = {"state": "blank", "where": "GPIO", "address": 0x60, "kind": "Blank ATECC608",
+                     "m5": False, "serial": "0123d3e5401aff81ee"}
+            self.hw = {"chip": dict(blank, found=[blank])}
+            self.settings = config.Settings()
+
+        def push(self, s):
+            self.stack.append(s)
+
+        def pop(self):
+            self.stack.pop()
+
+        def job(self, label, fn, on_done, on_error=None):
+            on_done(self, fn())
+    a = App()
+    hardware_flow.chip_menu(a, m5=False)
+    menu = a.stack[-1]
+    rows = [r[0] for r in (menu.items() if callable(menu.items) else menu.items)]
+    assert "DRY RUN" in rows
+    row = next(r for r in (menu.items() if callable(menu.items) else menu.items) if r[0] == "DRY RUN")
+    row[1](a)
+    assert calls == [1] and isinstance(a.stack[-1], MessageScreen)
+    assert a.stack[-1].title == "DRY RUN" and len(a.stack) == 2   # the chip menu stays under it

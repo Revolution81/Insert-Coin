@@ -2,6 +2,30 @@
 
 Newest first. Version numbers follow `core/version.py`; every release is signed (see `tools/release.py`).
 
+## 0.9.4
+
+- **Blank chip: DRY RUN** (SETUP › DEVICE › HARDWARE › SECURE CHIP, on a
+  blank chip; not yet tried on the device). Reads the chip and says what
+  the setup would do: how many config bytes it would write, that the I2C
+  address stays 0x60, the try limit, and that the lock is permanent. It
+  writes nothing. The current and planned config zones go to the journal,
+  so a test card's boot log shows them byte for byte.
+- **Blank chip, built and tested in software** (not in the menus beyond
+  the dry run; docs/BLANK_CHIP.md):
+  - the chip's maths (core/hw/atecc_proto.py), matching Microchip's own
+    CryptoAuthLib, compiled from source, on 200 random cases;
+  - a simulated ATECC608B (core/hw/atecc_sim.py) that starts from the real
+    chip's factory config and enforces its rules, taking the stricter
+    reading wherever Microchip's public documents don't settle it;
+  - the config layout (core/hw/atecc_layout.py): COLDCARD Mk4's, except the
+    I2C address byte (kept at 0x60) and the duress slots, with checks that
+    refuse a layout that would lose the chip;
+  - setup, unlock, a try limit counted in the chip (13 wrong PINs in a row,
+    then never again, the right PIN included), change PIN, and the brick
+    (core/hw/blank_chip.py), with 21 tests: copying the card doesn't reset
+    the count, another device gets nothing, nothing secret crosses the
+    wires in clear after setup.
+
 ## 0.9.3
 
 - **Blank chip, step 1: read its factory settings** (read only). With a
