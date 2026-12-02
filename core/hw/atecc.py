@@ -204,6 +204,17 @@ def mix(secret: bytes, chip_shared: bytes) -> bytes:
 
 
 # --------------------------------------------------------------- simulator
+# The config zone of a factory-blank ATECC608B (revision 00006003), read
+# from a real chip on 2026-12-01 (serial bytes 2-3 and 8-11 vary). Microchip
+# ships it with a sample layout (slots 0-2 P-256 keys, the rest data) and
+# both zones unlocked; the I2C address is 0xC0 (0x60) and I2C is on.
+BLANK_608B_CONFIG = bytes.fromhex(
+    "0123d3e500006003401aff81ee615d00c0000000832087208f20c48f8f8f8f8f9f8faf8f"
+    "0000000000000000000000000000af8fffffffff00000000ffffffff0000000000000000"
+    "00000000000000000000000000005555ffff0000000000003300330033001c001c001c00"
+    "1c001c003c003c003c003c003c003c003c001c00")
+
+
 class SimulatedChip:
     """Behaves like a Trust&GO chip at the protocol level (wake, CRC,
     Info/Read/GenKey/ECDH). Keys are real P-256 keys, so the vault math is
@@ -229,6 +240,10 @@ class SimulatedChip:
             cfg[96 + 2 * slot:98 + 2 * slot] = kc.to_bytes(2, "little")
         cfg[86] = 0x55 if blank else 0x00
         cfg[87] = 0x55 if blank else 0x00
+        if blank:                             # what a real blank 608B holds (seen 2026-12-01)
+            cfg = bytearray(BLANK_608B_CONFIG)
+            cfg[2:4] = rnd[:2]                # its own serial number
+            cfg[8:12] = rnd[2:6]
         self.cfg = bytes(cfg)
         self.awake = False
         self.calls = 0

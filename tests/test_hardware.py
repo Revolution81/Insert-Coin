@@ -277,3 +277,18 @@ def test_blank_chip_config_is_logged_read_only(capsys, monkeypatch):
     assert set(sent) <= {atecc.OP_READ, atecc.OP_INFO}          # nothing but reads
     atecc.describe(chip, 0x60)
     assert capsys.readouterr().err == ""                         # not again within a minute
+
+
+def test_simulated_blank_chip_matches_the_real_one():
+    """The blank chip on the breadboard (2026-12-01): ATECC608B, both zones
+    unlocked, every slot unlocked, I2C on at 0x60, counters at zero."""
+    from core.hw import atecc
+    c = atecc.BLANK_608B_CONFIG
+    assert c[4:8] == bytes.fromhex("00006003")         # 608B
+    assert c[12] == 0xEE and c[14] & 1                 # I2C enabled
+    assert c[16] == 0xC0                               # address 0x60: must stay
+    assert c[86] == c[87] == 0x55                      # data and config unlocked
+    assert c[88:90] == b"\xff\xff"                     # every slot unlocked
+    assert c[90:92] == b"\x00\x00"                     # ChipOptions: nothing set yet
+    sim = atecc.ATECC(atecc.SimulatedChip(blank=True))
+    assert not sim.config_locked and sim.config()[16] == 0xC0

@@ -9,7 +9,7 @@ reversible, and each step is shown to work before the next starts.
 
 | # | What | Touches the chip? | Status |
 |---|---|---|---|
-| 1 | Log the blank chip's revision and whole config zone (0.9.3) | Reads only | Built; waiting on a boot log |
+| 1 | Log the blank chip's revision and whole config zone (0.9.3) | Reads only | **Done** 2026-12-01 (below) |
 | 2 | Commands (Nonce, GenDig, CheckMac, MAC, Counter, DeriveKey, encrypted Read/Write, Lock) and a simulated chip that follows the same rules, cross-checked against Microchip's CryptoAuthLib and COLDCARD's ae.c | No | Next |
 | 3 | The config layout as data, checked by tests: the slot plan below, the I2C address kept at 0xC0 (0x60), I2C kept on | No | |
 | 4 | The PIN flows on the simulator: unlock, wrong PINs counting down, the limit reached, duress, brick, unplugging, a copied card | No | |
@@ -34,3 +34,18 @@ reversible, and each step is shown to work before the next starts.
   be changed later; 13 is COLDCARD's.
 - Reaching the limit makes the chip's secret unusable for good, by design:
   restore from the words with a new chip.
+
+## What the chip holds (step 1, 2026-12-01)
+
+Read from the breadboard chip by 0.9.3, at 0x60 on the top header (GPIO):
+
+- **ATECC608B** (revision 00006003), serial 0123d3e5401aff81ee.
+- **Both zones unlocked** (config 0x55, data 0x55), every slot unlocked
+  (SlotLocked ffff): nothing has ever been set up, so the plan applies as is.
+- I2C on (byte 14 bit 0), address byte 0xC0 (0x60): this must stay.
+- ChipOptions 0000, CountMatch off, counters 0 and 1 at zero.
+- Microchip's sample layout: slots 0-2 P-256 private keys, 3-7 and 15
+  secret data, 8-14 plain data. The setup replaces it.
+
+The simulator's blank chip now starts from exactly this config
+(`BLANK_608B_CONFIG` in core/hw/atecc.py).
