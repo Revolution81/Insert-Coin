@@ -10,7 +10,7 @@ reversible, and each step is shown to work before the next starts.
 | # | What | Touches the chip? | Status |
 |---|---|---|---|
 | 1 | Log the blank chip's revision and whole config zone (0.9.3) | Reads only | **Done** 2026-12-01 (below) |
-| 2 | Commands (Nonce, GenDig, CheckMac, MAC, Counter, DeriveKey, encrypted Read/Write, Lock) and a simulated chip that follows the same rules, cross-checked against Microchip's CryptoAuthLib and COLDCARD's ae.c | No | Next |
+| 2 | Commands (Nonce, GenDig, CheckMac, MAC, Counter, DeriveKey, encrypted Read/Write, Lock) and a simulated chip that follows the same rules, cross-checked against Microchip's CryptoAuthLib and COLDCARD's ae.c | No | **Host maths done** (core/hw/atecc_proto.py: matches CryptoAuthLib's C on 200 random cases, 70 kept as tests). Next: the commands and the simulator's rules |
 | 3 | The config layout as data, checked by tests: the slot plan below, the I2C address kept at 0xC0 (0x60), I2C kept on | No | |
 | 4 | The PIN flows on the simulator: unlock, wrong PINs counting down, the limit reached, duress, brick, unplugging, a copied card | No | |
 | 5 | DRY RUN on the device: reads the real chip, shows what would be written, writes nothing | Reads only | |
