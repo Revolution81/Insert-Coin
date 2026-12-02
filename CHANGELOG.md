@@ -11,6 +11,10 @@ Newest first. Version numbers follow `core/version.py`; every release is signed 
   the Spending Edition comes from, its *Store build*
   (docs/SPENDING_EDITION.md, was STORE_EDITION.md). `install.sh --app`
   installs the same edition by hand, for development.
+- **License**: a new Additional Permission lets M5Stack's CardputerZero
+  Store host, mirror and distribute the packages Revolution81 publishes
+  there, unchanged, with their listing, and lets anyone install and use
+  them from it. Everything else in the license is unchanged.
 - **Spending Edition build**: the four bundled Python packages come from
   PyPI only. On the device, Raspberry Pi OS's /etc/pip.conf adds piwheels,
   whose rebuilt copy of shamir-mnemonic has other bytes: the build refused

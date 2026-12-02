@@ -41,6 +41,23 @@ GitHub's Terms of Service let users view and fork public repositories on
 GitHub. A fork made that way is not permission to distribute the software
 anywhere else, or to publish changed versions of it.
 
+### M5Stack's CardputerZero Store
+
+For packages of the software that the licensor publishes in M5Stack's
+CardputerZero Store (the CardputerZero packages repository and AppStore):
+
+1. M5Stack and whoever operates that Store for it, including its package
+   repositories and their mirrors, may host, copy, mirror, inspect,
+   validate and distribute those packages, unchanged, together with their
+   Store listing (text, screenshots and icon), so that people can find and
+   install them through the Store;
+2. anyone may install those packages from the Store and use them, under
+   the terms of this file.
+
+This covers the packages exactly as the licensor published them. It ends
+for future copies of a package once the licensor withdraws it from the
+Store, but not for copies already installed.
+
 ---
 
 # PolyForm Strict License 1.0.0
