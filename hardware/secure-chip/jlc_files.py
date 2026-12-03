@@ -7,7 +7,7 @@ BOM = [  # comment, designators, footprint, manufacturer part
     ("1uF 16V X7R", "C1,C2", "0603", "GRM188R71C105KA12D"),
     ("100nF 16V X7R", "C3", "0603", "GRM188R71C104KA01D"),
     ("4.7k 1%", "R1,R2", "0603", "RC0603FR-074K7L"),
-    ("2x7 2.54mm male header, LONG pins (15 mm+ overall, ~9 mm below the body); hand-solder, body on the BACK", "J1",
+    ("2x7 2.54mm male header, Samtec TSW-107-14-T-D (8.13 mm mating pins); hand-solder, body on the BACK", "J1",
      "PinHeader_2x07_P2.54mm_Vertical", "any 2x7 2.54mm"),
 ]
 with open("fab/secure-chip-bom.csv", "w", newline="") as f:

@@ -1,7 +1,7 @@
 (export (version "E")
   (design
     (source "/home/claude/insert-coin/hardware/secure-chip/secure-chip.kicad_sch")
-    (date "Wed Dec  2 16:09:05 2026")
+    (date "Thu Dec  3 14:05:54 2026")
     (tool "Eeschema 7.0.11+dfsg-1build4")
     (sheet (number "1") (name "/") (tstamps "/")
       (title_block

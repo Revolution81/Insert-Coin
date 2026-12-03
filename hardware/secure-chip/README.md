@@ -84,14 +84,15 @@ Cap off (device powered off) for this board.
 
 - Parts on the **front** (outside). The **2x7 male header goes on the back**,
   plastic body against the board, pins pointing at the Cardputer, soldered
-  on the front. Trim the pin ends on the front to 2 mm or less, or the lid
-  won't close.
-- **The header needs long pins.** Its body sits on the Cardputer's top
-  surface and the sockets start 4 mm down, so the pins must stick out
-  **about 9 mm below the body** (4 mm to reach the sockets, ~5 mm in): a
-  2x7 2.54 mm "long pin" / "extra long" male header of 15 mm or more
-  overall. A standard header (6 mm below the body) only just touches the
-  sockets.
+  on the front. The pin ends on the front must be 2 mm or less, or the lid
+  won't close (the TSW-107-14 below leaves about 1.2 mm).
+- **The header needs long pins: Samtec TSW-107-14-T-D** (2x7, 2.54 mm
+  body, 8.13 mm pins on the long side, 2.79 mm on the short side). The
+  short side goes through the board from the back and sticks out about
+  1.2 mm on the front, so nothing needs trimming. The long side reaches
+  the Cardputer's sockets, which start 4 mm down, and goes about 4 mm in.
+  A standard header (5.8 mm) would only just touch them; the -15 version
+  (13.2 mm) is too long and could bottom out in the socket.
 - Seen from the front with the keyboard side at the top (`^ KEYS` on the
   lid), the odd pins (G26 ... G7) are the top row and pin 1 is the
   square pad, top left. In the device's own frame that's the end **away
