@@ -6,6 +6,7 @@ Studio keeps the printer and filament you have selected (P1S 0.4, whatever
 is loaded) and applies, per part and per plate:
 
   plate: Bambu Cool Plate SuperTack
+  both:  Arachne walls (thin snap tabs print true to size)
   tray:  0.12 mm layers, 4 walls, 100% infill, tree supports from the
          build plate only with 3 interface layers, 4 mm outer brim
   lid:   0.12 mm layers, 4 walls, 100% infill, no supports, no brim
@@ -30,7 +31,11 @@ OUT = os.path.join(HERE, "secure-chip-case-P1S.3mf")
 APP = "BambuStudio-02.00.00.00"      # older than current releases: no "newer file" prompt
 BED_CENTRE = (128.0, 128.0)          # P1S plate is 256 x 256
 
-COMMON = {"layer_height": "0.12", "wall_loops": "4", "sparse_infill_density": "100%"}
+# Arachne walls: Bambu's own profiles use "classic", which can drop or mangle
+# walls thinner than two lines (the lid's 0.7 mm snap tabs and 0.45 mm tubes
+# with a 0.4 nozzle); Arachne prints them at their real width.
+COMMON = {"layer_height": "0.12", "wall_loops": "4", "sparse_infill_density": "100%",
+          "wall_generator": "arachne"}
 PARTS = [
     ("Insert Coin chip case - tray", G.tray, False, -20.0, {
         **COMMON, "enable_support": "1", "support_type": "tree(auto)",
