@@ -118,8 +118,12 @@ def lid():
     ring = slab(GAP - LID_GAP, Z_TOP - RING_DROP, Z_TOP).cut(
         slab(GAP - LID_GAP - RING, Z_TOP - RING_DROP - 1, Z_TOP + 1))
     zg = Z_TOP - RING_DROP / 2
-    bead = slab(GAP - LID_GAP + SNAP, zg - 0.3, zg + 0.3).cut(slab(GAP - LID_GAP - 0.01, zg - 1, zg + 1))
-    part = roof.union(ring).union(bead)
+    # the bead: flat on top (holds the lid in), a 45-degree ramp underneath
+    # (three steps) so it slides into the walls and prints without support
+    part = roof.union(ring)
+    for frac, z0 in ((1.0, zg - 0.12), (2 / 3, zg - 0.24), (1 / 3, zg - 0.36)):
+        step = slab(GAP - LID_GAP + SNAP * frac, z0, zg + 0.3).cut(slab(GAP - LID_GAP - 0.01, zg - 1, zg + 1))
+        part = part.union(step)
     # cut the ring and bead at the middle of each long side so they can flex
     for x in (14.2,):
         for y in (OUTLINE[0][1], OUTLINE[-1][1]):

@@ -131,13 +131,23 @@ Two printed parts, 27.3 x 18.6 mm and 7.7 mm tall on the device.
   device numbers come from M5Stack's model, not a real unit: print the
   tray once and try it on before printing in a nice colour.
 
-**Printing:** PLA or PETG, 0.2 mm layers or finer, 3 walls.
-`secure-chip-case-lid-print.stl` is the lid turned roof-down (no supports).
-The tray prints upright with supports under the floor (the pegs hang below
-it); tree supports from the bed only. If the pegs are too tight in the
-LEGO holes, change `PEG_D_DOWN` in `gen_case.py` and rerun it (it rebuilds
-both parts from the board's outline in `gen_pcb.py`). Snap too stiff or
-too loose: `SNAP` (default 0.35 mm).
+**Printing:** on a Bambu printer, open `case/secure-chip-case-P1S.3mf` in
+Bambu Studio: both parts on one plate, the lid roof-down, plate set to Cool
+Plate SuperTack, and each part's settings attached (0.12 mm layers, 4 walls,
+100% infill; tree supports from the build plate and a 4 mm brim for the tray
+only). It keeps whichever printer and filament you have selected, so pick
+your printer (made for the P1S 0.4) and filament, then slice and print.
+Bambu Studio says the file "loads geometry data only": that's about printer
+and filament presets, which it deliberately doesn't carry; the per-part
+settings and the plate type still load (they show under each part in the
+object list). `make_3mf.py` rebuilds it.
+
+Other printers: `secure-chip-case-tray.stl` prints upright (supports under
+the floor, build plate only; small brim), `secure-chip-case-lid-print.stl`
+roof-down without supports. PLA for the test fit, PETG for the keeper.
+If the pegs are too tight in the LEGO holes, change `PEG_D_DOWN` in
+`gen_case.py` and rerun it (it rebuilds both parts from the board's outline
+in `gen_pcb.py`). Snap too stiff or too loose: `SNAP` (default 0.35 mm).
 
 ## Files
 
