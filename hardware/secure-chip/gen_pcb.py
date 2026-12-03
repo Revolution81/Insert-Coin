@@ -21,7 +21,16 @@ OX, OY = 100.0, 100.0          # where the board sits on KiCad's canvas
 VERSION = "v2"
 
 # outline: 24.3 x 15.55 mm with the top-right corner cut (microSD slot side)
-OUTLINE = [(2.0, 0.9), (24.3, 0.9), (24.3, 2.1), (26.3, 2.1), (26.3, 16.45), (2.0, 16.45)]
+# the case's outline: the top-right corner cut for the microSD slot
+CASE_OUTLINE = [(2.0, 0.9), (24.3, 0.9), (24.3, 2.1), (26.3, 2.1), (26.3, 16.45), (2.0, 16.45)]
+# the lid's two snap tabs reach down past the board's left and right edges,
+# through these notches, to catch in windows in the tray's side walls
+# (side, y0, y1 of the tab; the notch is 0.4 longer each way and 1.2 deep)
+TABS = [("L", 1.6, 5.6), ("R", 4.1, 8.1)]
+NOTCH_DEPTH = 1.2         # (OUTLINE below: each notch = tab +-0.4 in y, this deep)
+OUTLINE = [(3.2, 0.9), (24.3, 0.9), (24.3, 2.1), (26.3, 2.1),        # plain numbers: the
+           (26.3, 3.7), (25.1, 3.7), (25.1, 8.5), (26.3, 8.5),      # case script reads them
+           (26.3, 16.45), (2.0, 16.45), (2.0, 6.0), (3.2, 6.0)]   # the left notch runs to the top edge
 PEGS = [(6.17, 13.17), (22.22, 13.17)]      # device LEGO holes X 50.1 / 34.05, Y 19.15
 PEG_HOLE = 5.0
 
@@ -206,7 +215,7 @@ KNIGHT = [".....aaaaaa.....", "....abbbbbba....", "...abcbbbbbba...", "...abaaaa
           ".aeefeeeagggggga", ".aefeeeeaghhhhga", ".aeeeeeeaghgghga", "..aeeeeeaghhhhga",
           "..aeeeeeagghhgga", "..aeeaeea.agga..", "..abbabba..aa...", "..aaaaaaa......."]
 INK = set("bcdefg")         # printed (d = his eyes); "h", the shield's dark gold, stays bare
-PX, KX, KY = 0.2, 2.2, 1.15
+PX, KX, KY = 0.13, 3.55, 1.25   # between the left tab notch and pin 1
 
 
 def silk_rect(x1, y1, x2, y2):
@@ -255,7 +264,7 @@ for (x, y) in PEGS:
     b.Add(c)
 
 # ground pours, both sides, inside the outline
-INSET = [(2.3, 1.2), (24.0, 1.2), (24.0, 2.4), (26.0, 2.4), (26.0, 16.15), (2.3, 16.15)]
+INSET = OUTLINE                 # KiCad keeps the pour 0.4 mm inside the edge by itself
 for layer in (pcbnew.F_Cu, pcbnew.B_Cu):
     z = pcbnew.ZONE(b)
     z.SetLayer(layer)
@@ -282,8 +291,7 @@ def text(s, x, y, layer=pcbnew.F_SilkS, size=0.8, mirror=False):
     b.Add(t)
 
 
-text(VERSION, 24.6, 4.6, size=0.8)
-text("CHIP", 24.6, 5.8, size=0.8)
+text(VERSION, 23.75, 3.2, size=0.8)
 text("INSERT COIN " + VERSION, 14.2, 15.3, layer=pcbnew.B_SilkS, size=0.8, mirror=True)
 text("POWER OFF TO PLUG IN", 14.2, 9.3, layer=pcbnew.B_SilkS, size=0.8, mirror=True)
 

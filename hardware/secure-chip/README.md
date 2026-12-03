@@ -114,19 +114,29 @@ Two printed parts, 27.3 x 18.6 mm and 7.7 mm tall on the device.
   header body sits in, so the body rests on the Cardputer and the board
   rests on the floor. Walls round the board. Two pegs: down into the top
   LEGO holes (4 mm, Ø4.75 for a snug fit in the 4.8 holes) and up through
-  the board's two 5 mm holes. The same holes line up the case, the board
-  and the header pins, and the pegs take the side loads off the pins.
-- **Lid:** drops inside the walls; a bead round its ring snaps into a
-  groove in the walls. Two tubes underneath press the board down round the
-  peg holes (the only spots with no parts), so the board can't lift when
-  you pull the case off. Thumbnail notch on the back edge to open it.
-  `▲ KEYS` on top points at the keyboard side.
+  the board's two 5 mm holes, ending 0.2 mm below its face. The same holes
+  line up the case, the board and the header pins, and the pegs take the
+  side loads off the pins. **Test print 1 (3 Dec): pegs a perfect fit in
+  the LEGO holes, header opening over the socket, microSD slot clear.**
+- **Lid:** sits on the walls, located by short ribs along the front and
+  back edges. Two **snap tabs** hang from its left and right edges, down
+  past the board through the board's two edge notches to just above the
+  floor; a bead on each clicks into a window in the tray's side wall.
+  The tabs are long and thin so they bend rather than shear, and the bead
+  is ramped both ways, so the lid comes off and clicks back on as often as
+  you like. To open: thumbnail notch on the back edge, or press the beads
+  in through the windows. Two tubes underneath press the board down round
+  the peg holes (the only spots with no parts), so the board can't lift
+  when you pull the case off. `▲ KEYS` on top points at the keyboard side.
+  (Test print 1 had a ring with a bead all round instead: too stiff, it
+  sheared after the first click, and the pegs reached into the lid's
+  tubes, so it never closed fully. Both fixed.)
 - The footprint stays 0.3 mm clear of the microSD slot, so the card can
   still go in and out with the chip fitted.
   Two of the top edge's eight vent slots sit under the tray (one from each
   group of four; measured from M5Stack's photo, they're not in the CAD
-  model): a 1 mm channel under the floor keeps each one open to the side. It reaches 0.7 mm past the
-  back face of the device.
+  model): a 1 mm channel under the floor keeps each one open to the side. It reaches 0.7 mm past the back
+  face of the device.
 - `check_fit.py` models the board, its parts and the device's top edge
   from the CAD notes and checks that nothing overlaps (all pass). The
   device numbers come from M5Stack's model, not a real unit: print the
@@ -148,7 +158,13 @@ the floor, build plate only; small brim), `secure-chip-case-lid-print.stl`
 roof-down without supports. PLA for the test fit, PETG for the keeper.
 If the pegs are too tight in the LEGO holes, change `PEG_D_DOWN` in
 `gen_case.py` and rerun it (it rebuilds both parts from the board's outline
-in `gen_pcb.py`). Snap too stiff or too loose: `SNAP` (default 0.35 mm).
+in `gen_pcb.py`). Snap too stiff or too loose: `SNAP` (default 0.3 mm; 0.2 mm of it
+catches) or `TAB_T` (0.7 mm).
+
+Print at 0.12 mm layers (the project file sets it per part): the bead and
+its ramps are only a few layers tall, and the lettering is the lid's first
+layer, so it's cut 0.6 mm deep. A 0.2 mm nozzle sharpens the lettering
+further; the settings in the project file suit it too.
 
 ## Files
 

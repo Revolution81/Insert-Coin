@@ -23,7 +23,7 @@ def cyl(cx, cy, d, z0, z1):
 
 
 # ------------------------------------------------------------ the board
-board = G.slab(0, G.Z_BOARD, G.Z_FRONT)
+board = G.board_slab(G.Z_BOARD, G.Z_FRONT)       # the real board, tab notches and all
 for (x, y) in G.PEGS:
     board = board.cut(cyl(x, y, G.PEG_HOLE, 0, 10))
 F = G.Z_FRONT
@@ -103,9 +103,22 @@ for i, v in enumerate(vents):
 
 # lid tubes really press on the board, and the board really rests on the floor
 bbx = lambda s: s.val().BoundingBox()
-tubes_bottom = min(bbx(lid).zmin, 99)
-check("lid tubes reach the board face", abs(tubes_bottom - G.Z_FRONT) < 1e-6, f"z {tubes_bottom:.2f}")
-check("snap: bead sits inside the groove when closed", vol(lid, tray) < 1e-3)
+for i, (x, y) in enumerate(G.PEGS):
+    touch = cyl(x, y, 2 * G.TUBE_OUT, G.Z_FRONT, G.Z_FRONT + 0.05).cut(cyl(x, y, 2 * G.TUBE_IN, 0, 10))
+    check(f"press tube {i + 1} sits on the board face", vol(lid, touch) > 0.05, f"{vol(lid, touch):.3f} mm3")
+    peg_top = G.Z_BOARD + G.BOARD_T - 0.2
+    check(f"peg {i + 1} ends below the board face (lid can't land on it)", peg_top < G.Z_FRONT,
+          f"peg top z {peg_top:.2f}, board face {G.Z_FRONT:.2f}")
+for side, y0, y1 in G.TABS:
+    wall, outer, inner, out = G.tab_x(side)
+    xa, xb = sorted((wall, wall + out * G.WALL))
+    in_wall = box((xa + xb) / 2, (y0 + y1) / 2, xb - xa, y1 - y0, G.BEAD_Z[0], G.BEAD_Z[3])
+    check(f"snap {side}: bead reaches {G.SNAP - G.TAB_CLR:.2f} mm into the wall's window",
+          vol(lid, in_wall) > 0.1, f"{vol(lid, in_wall):.3f} mm3")
+    # while clicking in, the tab bends inward by the bead's overlap: room for it?
+    xa, xb = sorted((inner, inner - out * (G.SNAP + 0.1)))
+    bent = box((xa + xb) / 2, (y0 + y1) / 2, xb - xa, y1 - y0, G.Z_BOARD, G.Z_TOP)
+    check(f"snap {side}: room for the tab to bend past the board", vol(bent, board) < 1e-3)
 
 bb = bbx(tray.union(lid))
 over_back = -bb.ymin - dev_y1         # CadQuery Y is -y
@@ -113,9 +126,8 @@ check("case within the device's thickness (front)", -bb.ymax >= dev_y0, f"front 
 print(f"INFO  case reaches {over_back:.2f} mm past the device's back face "
       f"(y {-bb.ymin:.2f} vs {dev_y1:.2f})")
 print(f"INFO  case {bb.xlen:.2f} x {bb.ylen:.2f}, {G.H_TOTAL:.2f} mm tall above the device")
-pin_reach = 4.0 + 5.0
-print(f"INFO  header pins must reach {pin_reach:.1f} mm below the header body "
-      f"(sockets start 4.0 below the surface, ~5 mm in)")
+print("INFO  header (Samtec TSW-107-14-T-D): 8.13 mm pins below the body reach the sockets "
+      "4.0 down and go ~4.1 in")
 print("FIT OK" if ok else "FIT PROBLEMS")
 if __name__ == "__main__":
     sys.exit(0 if ok else 1)

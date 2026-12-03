@@ -35,7 +35,9 @@ def _from_board(name):
     raise KeyError(name)
 
 
-OUTLINE = _from_board("OUTLINE")
+OUTLINE = _from_board("OUTLINE")              # the board itself (with the tab notches)
+CASE_OUTLINE = _from_board("CASE_OUTLINE")    # what the case follows
+TABS = _from_board("TABS")
 PEGS = _from_board("PEGS")
 PEG_HOLE = _from_board("PEG_HOLE")
 
@@ -47,10 +49,18 @@ PARTS_CLEAR = 2.4         # room above the board: SOIC 1.75 + header pin ends tr
 GAP = 0.3                 # board edge to wall, all round
 WALL = 1.2                # tray wall
 ROOF = 1.2                # lid roof
-LID_GAP = 0.15            # lid plug to wall, per side
-RING = 0.7                # lid plug ring thickness
-RING_DROP = 1.3           # how far the ring reaches down from the roof
-SNAP = 0.35               # snap bead height (into the wall groove)
+LID_GAP = 0.15            # lid's locating ribs to the wall, per side
+RIB = 0.6                 # locating rib thickness (front and back edges only)
+RIB_DROP = 1.0            # how far the ribs reach down from the roof
+# The snap: two tabs hang from the lid's left and right edges, down past the
+# board (through its notches) to just above the floor. A bead on each clicks
+# into a window in the tray's side wall. Long, thin tabs flex instead of
+# shearing; the bead has 45-degree ramps both ways so it can come apart and
+# click back as often as you like. Press a bead through its window to open.
+TAB_T = 0.7               # tab thickness
+TAB_CLR = 0.1             # tab to wall
+SNAP = 0.3                # bead height: how far it reaches into the window
+BEAD_Z = (3.0, 3.3, 3.6, 3.9)   # bead: ramp up, flat, ramp down (z)
 PEG_DOWN = 4.0            # peg depth into the device's LEGO hole (8 deep)
 PEG_D_DOWN = 4.75         # LEGO hole is 4.8: snug; sand or scale if too tight
 PEG_D_UP = 4.6            # through the board's 5.0 hole
@@ -75,14 +85,34 @@ def XY(x, y):
     return (x, -y)
 
 
-def outline(offset):
-    """The board outline grown by offset (mm), as a closed wire on XY."""
-    w = cq.Workplane("XY").polyline([XY(*p) for p in OUTLINE]).close()
+def outline(offset, pts=None):
+    """The case outline (or pts) grown by offset (mm), as a closed wire on XY."""
+    w = cq.Workplane("XY").polyline([XY(*p) for p in (pts or CASE_OUTLINE)]).close()
     return w.offset2D(offset, kind="intersection") if offset else w
 
 
 def slab(offset, z0, z1):
     return outline(offset).extrude(z1 - z0).translate((0, 0, z0))
+
+
+def board_slab(z0, z1):
+    return outline(0, OUTLINE).extrude(z1 - z0).translate((0, 0, z0))
+
+
+def box(x0, y0, x1, y1, z0, z1):
+    """An axis-aligned box from board-frame corners."""
+    return (cq.Workplane("XY").center((x0 + x1) / 2, -(y0 + y1) / 2)
+            .rect(abs(x1 - x0), abs(y1 - y0)).extrude(z1 - z0).translate((0, 0, z0)))
+
+
+def tab_x(side):
+    """(wall's inner face, tab's outer face, tab's inner face, outward sign)."""
+    xs = [p[0] for p in CASE_OUTLINE]
+    if side == "L":
+        wall = min(xs) - GAP
+        return wall, wall + TAB_CLR, wall + TAB_CLR + TAB_T, -1
+    wall = max(xs) + GAP
+    return wall, wall - TAB_CLR, wall - TAB_CLR - TAB_T, 1
 
 
 def tray():
@@ -93,12 +123,13 @@ def tray():
            .rect(x1 - x0 + 2 * BODY_GAP, y1 - y0 + 2 * BODY_GAP).extrude(Z_BOARD + 0.01)
            .translate((0, 0, -0.005)))
     body = body.cut(cut)                                               # header body on the device
-    # groove for the lid's snap beads, all round the inside of the walls
-    zg = Z_TOP - RING_DROP / 2
-    groove = slab(GAP + SNAP + 0.1, zg - 0.45, zg + 0.45).cut(slab(GAP - 0.01, zg - 1, zg + 1))
-    body = body.cut(groove)
+    # a window through each side wall for the lid's snap bead
+    for side, y0, y1 in TABS:
+        wall, _, _, out = tab_x(side)
+        xa, xb = sorted((wall - out * 0.05, wall + out * (WALL + 0.5)))
+        body = body.cut(box(xa, y0 - 0.3, xb, y1 + 0.3, BEAD_Z[0] - 0.1, BEAD_Z[3] + 0.1))
     # air channels from each covered vent slot out through the side wall
-    lo, hi = min(p[0] for p in OUTLINE), max(p[0] for p in OUTLINE)
+    lo, hi = min(p[0] for p in CASE_OUTLINE), max(p[0] for p in CASE_OUTLINE)
     for (x, y0, y1) in VENTS:
         out = lo - GAP - WALL - 1 if x < (lo + hi) / 2 else hi + GAP + WALL + 1
         xa, xb = sorted((out, x + (0.9 if x < (lo + hi) / 2 else -0.9)))
@@ -107,38 +138,46 @@ def tray():
     for (x, y) in PEGS:
         down = (cq.Workplane("XY").center(*XY(x, y)).circle(PEG_D_DOWN / 2).extrude(PEG_DOWN)
                 .translate((0, 0, -PEG_DOWN)).faces("<Z").chamfer(0.5))
+        # up through the board, ending 0.2 below its face so the lid's
+        # press tube can never land on it
         up = (cq.Workplane("XY").center(*XY(x, y)).circle(PEG_D_UP / 2)
-              .extrude(BOARD_T + 0.4).translate((0, 0, Z_BOARD)).faces(">Z").chamfer(0.3))
+              .extrude(BOARD_T - 0.2).translate((0, 0, Z_BOARD)).faces(">Z").chamfer(0.3))
         body = body.union(down).union(up)
     return body
 
 
 def lid():
     roof = slab(GAP + WALL, Z_TOP, H_TOTAL)
-    ring = slab(GAP - LID_GAP, Z_TOP - RING_DROP, Z_TOP).cut(
-        slab(GAP - LID_GAP - RING, Z_TOP - RING_DROP - 1, Z_TOP + 1))
-    zg = Z_TOP - RING_DROP / 2
-    # the bead: flat on top (holds the lid in), a 45-degree ramp underneath
-    # (three steps) so it slides into the walls and prints without support
-    part = roof.union(ring)
-    for frac, z0 in ((1.0, zg - 0.12), (2 / 3, zg - 0.24), (1 / 3, zg - 0.36)):
-        step = slab(GAP - LID_GAP + SNAP * frac, z0, zg + 0.3).cut(slab(GAP - LID_GAP - 0.01, zg - 1, zg + 1))
-        part = part.union(step)
-    # cut the ring and bead at the middle of each long side so they can flex
-    for x in (14.2,):
-        for y in (OUTLINE[0][1], OUTLINE[-1][1]):
-            part = part.cut(cq.Workplane("XY").center(*XY(x, y)).rect(1.2, 4).extrude(RING_DROP + 0.01)
-                            .translate((0, 0, Z_TOP - RING_DROP - 0.005)))
+    # locating ribs along the front and back edges (no snap, no interference)
+    band = slab(GAP - LID_GAP, Z_TOP - RIB_DROP, Z_TOP).cut(
+        slab(GAP - LID_GAP - RIB, Z_TOP - RIB_DROP - 1, Z_TOP + 1))
+    ys = [p[1] for p in CASE_OUTLINE]
+    strips = box(3.0, min(ys) - 2, 23.5, min(ys) + 1.0, 0, 20).union(
+        box(3.0, max(ys) - 1.0, 25.5, max(ys) + 2, 0, 20))
+    part = roof.union(band.intersect(strips))
+    # the two snap tabs
+    for side, y0, y1 in TABS:
+        _, outer, inner, out = tab_x(side)
+        xa, xb = sorted((outer, inner))
+        part = part.union(box(xa, y0, xb, y1, Z_BOARD + 0.3, Z_TOP + 0.01))
+        z0, z1, z2, z3 = BEAD_Z
+        prof = [(outer, z0), (outer + out * SNAP, z1), (outer + out * SNAP, z2), (outer, z3),
+                (outer - out * 0.2, z3), (outer - out * 0.2, z0)]
+        bead = (cq.Workplane("XZ").polyline(prof).close().extrude(y1 - y0))
+        bb = bead.val().BoundingBox()
+        bead = bead.translate((0, -y0 - bb.ymax, 0))        # board y0..y1 -> CadQuery -y0..-y1
+        part = part.union(bead)
     for (x, y) in PEGS:
         tube = (cq.Workplane("XY").center(*XY(x, y)).circle(TUBE_OUT).circle(TUBE_IN)
                 .extrude(Z_TOP - Z_FRONT).translate((0, 0, Z_FRONT)))
         part = part.union(tube)
     # markings on top: the arrow points at the keyboard (the screen side)
     top = cq.Workplane("XY").workplane(offset=H_TOTAL)
-    part = part.cut(top.center(14.2, -4.6).text("▲ KEYS", 2.0, -0.4, font="DejaVu Sans", kind="bold"))
-    part = part.cut(top.center(14.2, -10.4).text("INSERT COIN", 2.4, -0.4, font="DejaVu Sans", kind="bold"))
+    # big and deep enough to survive being the first layer on the plate
+    part = part.cut(top.center(14.2, -4.5).text("▲ KEYS", 2.6, -0.6, font="DejaVu Sans", kind="bold"))
+    part = part.cut(top.center(14.2, -10.9).text("INSERT COIN", 3.0, -0.6, font="DejaVu Sans", kind="bold"))
     # thumbnail notch on the bottom (back-of-device) edge to prise the lid off
-    nx, ny = 14.2, OUTLINE[-1][1] + GAP + WALL
+    nx, ny = 14.2, CASE_OUTLINE[-1][1] + GAP + WALL
     part = part.cut(cq.Workplane("XY").center(*XY(nx, ny)).rect(5.0, 1.6).extrude(0.8)
                     .translate((0, 0, Z_TOP - 0.01)))
     return part
