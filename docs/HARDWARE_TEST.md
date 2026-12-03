@@ -213,6 +213,31 @@ missing, we change the boot config and reboot.
       new version; an unsigned one is refused. *Signed updates done, every
       test build since 0.8.25; the refusal is covered by tests only.*
 
+## 10b. Attack your own card (TEST wallet only)
+
+`tools/card_audit.py` reads an image of the microSD card on a PC the way a
+thief would, without using the wallet's own code. It finds every copy of
+the seed file (old copies in free space too), tries the PIN on each, and
+searches the whole card for the words, keys and addresses in plain text.
+
+1. Make a test wallet (made-up words, no funds). Win32 Disk Imager › Read
+   the card into `card.img`.
+2. `py -m pip install argon2-cffi cryptography embit`, then
+   `py tools\card_audit.py card.img`: it asks for the PIN (twice) and the
+   words. About 5 minutes for a 32 GB card.
+
+- [ ] **Control:** a test wallet *without* a chip. Expect "OPENS IT" and the
+      control result: this proves the tool really decrypts.
+- [ ] **M5 chip, made with the chip from the start** (setup asks SECURE
+      CHIP?): expect "does not open it" for every copy, and PASS.
+- [ ] **M5 chip bound later** from HARDWARE: if an older copy from before
+      binding is still in free space, the tool shows it and says the PIN
+      alone opens it. (That's why setup offers the chip first.)
+- [ ] Nothing found in plain text in every case.
+- [ ] **Copied-card PIN guessing** (the limit the M5 chip can't fix): copy
+      the card, 3 wrong PINs, put the copy back: the count is back to 0.
+      The blank chip keeps its own count: see the TEST CHIP plan.
+
 ## 11. Leave it running
 
 - [ ] Leave it on home for an hour: no crash, auto-lock works, and the battery
