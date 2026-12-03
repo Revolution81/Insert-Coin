@@ -56,6 +56,11 @@ for (x, y) in G.PEGS:
 sd = (56.27 - 30.15, 4.3 - 5.98, 56.27 - 18.15, 6.25 - 5.98)    # x0, y0, x1, y1
 slot = box((sd[0] + sd[2]) / 2, (sd[1] + sd[3]) / 2, sd[2] - sd[0], sd[3] - sd[1], -10, 0.01)
 device = device.cut(slot)
+vents = []
+for (x, y0, y1) in G.VENTS:                                     # vent slots, 2 deep
+    v = box(x, (y0 + y1) / 2, G.VENT_W, y1 - y0, -2, 0.01)
+    device = device.cut(v)
+    vents.append(box(x, (y0 + y1) / 2, G.VENT_W + 0.6, y1 - y0 + 0.6, -2, G.CHANNEL_H - 0.1))
 for (x, y) in pins:
     device = device.cut(box(x, y, 1.6, 1.6, -9, 0.1))            # socket openings
 
@@ -92,6 +97,9 @@ for k, s in solids.items():
 foot = G.slab(G.GAP + G.WALL, -0.5, 0.5)
 near = box((sd[0] + sd[2]) / 2, (sd[1] + sd[3]) / 2, sd[2] - sd[0] + 0.6, sd[3] - sd[1] + 0.6, -1, 1)
 check("microSD slot left open (0.3 mm margin)", vol(foot, near) < 1e-3, f"{vol(foot, near):.4f} mm3")
+for i, v in enumerate(vents):
+    check(f"vent slot {i + 1} under the tray has its air channel", vol(tray, v) < 1e-3,
+          f"{vol(tray, v):.4f} mm3")
 
 # lid tubes really press on the board, and the board really rests on the floor
 bbx = lambda s: s.val().BoundingBox()

@@ -96,11 +96,10 @@ Cap off (device powered off) for this board.
   lid), the odd pins (G26 ... G7) are the top row and pin 1 is the
   square pad, top left. In the device's own frame that's the end **away
   from the microSD slot**; the microSD slot is just past the board's
-  cut-off top-right corner. **Check this on your device before ordering:**
-  look down at the top edge with the screen facing you; pin 1 (the pin you
-  wired SCL to on the breadboard) should be at the right-hand end of the
-  row nearest the screen. If it's at the left-hand end, don't order: the
-  board needs mirroring (tell me).
+  cut-off top-right corner. Confirmed against the device (3 Dec): held
+  from the front, G26 is the right-hand end of the row nearest the screen,
+  and M5Stack's labelled photo of the top edge matches the CAD positions
+  of the header, LEGO holes, microSD slot and IR window.
 - **Power the Cardputer off before plugging it in or out.** The port isn't
   hot-swappable.
 
@@ -122,7 +121,10 @@ Two printed parts, 27.3 x 18.6 mm and 7.7 mm tall on the device.
   you pull the case off. Thumbnail notch on the back edge to open it.
   `▲ KEYS` on top points at the keyboard side.
 - The footprint stays 0.3 mm clear of the microSD slot, so the card can
-  still go in and out with the chip fitted. It reaches 0.7 mm past the
+  still go in and out with the chip fitted.
+  Two of the top edge's eight vent slots sit under the tray (one from each
+  group of four; measured from M5Stack's photo, they're not in the CAD
+  model): a 1 mm channel under the floor keeps each one open to the side. It reaches 0.7 mm past the
   back face of the device.
 - `check_fit.py` models the board, its parts and the device's top edge
   from the CAD notes and checks that nothing overlaps (all pass). The

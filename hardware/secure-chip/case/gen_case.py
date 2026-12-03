@@ -57,6 +57,13 @@ PEG_D_UP = 4.6            # through the board's 5.0 hole
 TUBE_IN, TUBE_OUT = 2.4, 2.85   # radii of the press tubes round each peg
 HEADER_BODY = (5.34, 1.33, 23.12, 6.41)   # x0, y0, x1, y1 of the 2x7 body (board frame)
 BODY_GAP = 0.3
+# Vent slots on the top edge the case would sit over (device X centre, Y range;
+# measured from M5Stack's product photo, not in the CAD model): one from each
+# group of four. The tray keeps them open with a channel under its floor.
+VENTS_DEVICE = [(54.4, 13.1, 15.8), (29.9, 13.1, 15.8)]
+VENT_W = 0.8
+VENTS = [(56.27 - x, y0 - 5.98, y1 - 5.98) for (x, y0, y1) in VENTS_DEVICE]   # board frame
+CHANNEL_H = 1.0           # channel height under the floor (floor stays 1.5 thick there)
 
 Z_BOARD = HEADER_BODY_H                  # board's back face
 Z_FRONT = Z_BOARD + BOARD_T              # board's parts face
@@ -90,6 +97,13 @@ def tray():
     zg = Z_TOP - RING_DROP / 2
     groove = slab(GAP + SNAP + 0.1, zg - 0.45, zg + 0.45).cut(slab(GAP - 0.01, zg - 1, zg + 1))
     body = body.cut(groove)
+    # air channels from each covered vent slot out through the side wall
+    lo, hi = min(p[0] for p in OUTLINE), max(p[0] for p in OUTLINE)
+    for (x, y0, y1) in VENTS:
+        out = lo - GAP - WALL - 1 if x < (lo + hi) / 2 else hi + GAP + WALL + 1
+        xa, xb = sorted((out, x + (0.9 if x < (lo + hi) / 2 else -0.9)))
+        body = body.cut(cq.Workplane("XY").center((xa + xb) / 2, -(y0 + y1) / 2)
+                        .rect(xb - xa, y1 - y0 + 0.6).extrude(CHANNEL_H + 0.01).translate((0, 0, -0.01)))
     for (x, y) in PEGS:
         down = (cq.Workplane("XY").center(*XY(x, y)).circle(PEG_D_DOWN / 2).extrude(PEG_DOWN)
                 .translate((0, 0, -PEG_DOWN)).faces("<Z").chamfer(0.5))
