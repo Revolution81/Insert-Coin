@@ -135,8 +135,8 @@ check("case within the device's thickness (front)", -bb.ymax >= dev_y0, f"front 
 print(f"INFO  case reaches {over_back:.2f} mm past the device's back face "
       f"(y {-bb.ymin:.2f} vs {dev_y1:.2f})")
 print(f"INFO  case {bb.xlen:.2f} x {bb.ylen:.2f}, {G.H_TOTAL:.2f} mm tall above the device")
-print("INFO  header (Samtec TSW-107-14-T-D): 8.13 mm pins below the body reach the sockets "
-      "4.0 down and go ~4.1 in")
+print("INFO  header (Samtec HTSW-107-07-T-D): 5.84 mm pins below the body, the same reach as "
+      "M5Stack's Cap; short side 2.54 mm leaves ~0.9 mm above the board (lid allows 2.0)")
 print("FIT OK" if ok else "FIT PROBLEMS")
 if __name__ == "__main__":
     sys.exit(0 if ok else 1)

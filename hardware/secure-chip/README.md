@@ -85,19 +85,15 @@ Cap off (device powered off) for this board.
 - Parts on the **front** (outside). The **2x7 male header goes on the back**,
   plastic body against the board, pins pointing at the Cardputer, soldered
   on the front. The pin ends on the front must be 2 mm or less, or the lid
-  won't close (the TSW-107-14 below leaves about 1.2 mm).
-- **The header needs long pins: Samtec TSW-107-14-T-D** (2x7, 2.54 mm
-  body, 8.13 mm pins on the long side, 2.79 mm on the short side). The
-  short side goes through the board from the back and sticks out about
-  1.2 mm on the front, so nothing needs trimming. The long side reaches
-  the Cardputer's sockets, which start 4 mm down, and goes about 4 mm in.
-  The -15 version (13.2 mm) is too long and could bottom out in the socket.
-  **Unconfirmed: the socket's depth.** M5Stack's own CC1101/NFC Cap (its
-  drawing) has pins only about 6 mm below its body, and it's also screwed
-  down. If the socket turns out shallower than ~8.5 mm, use
-  **TSW-107-07-T-D** instead (5.84 mm long side, 2.54 mm short side, about
-  1 mm on the front): the same reach as M5's Cap. A straightened paperclip
-  pushed into a socket hole until it stops tells you which.
+  won't close (the HTSW-107-07 below leaves about 1 mm).
+- **Header: Samtec HTSW-107-07-T-D** (or TSW-107-07-T-D, same sizes; the
+  H is the heat-proof plastic): 2x7, 2.54 mm body, 5.84 mm pins on the
+  long side, 2.54 mm on the short side. The short side goes through the
+  board from the back and sticks out about 1 mm on the front, so nothing
+  needs trimming. The long side goes into the Cardputer's socket: the same
+  reach as M5Stack's own CC1101/NFC Cap (about 6 mm, from its drawing).
+  The case's pegs hold it straight. TSW-107-14-T-D (8.13 mm) grips deeper
+  but only fits if the socket is at least ~8.5 mm deep (unmeasured).
 - Seen from the front with the keyboard side at the top (`^ KEYS` on the
   lid), the odd pins (G26 ... G7) are the top row and pin 1 is the
   square pad, top left. In the device's own frame that's the end **away
