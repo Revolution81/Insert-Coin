@@ -91,8 +91,13 @@ Cap off (device powered off) for this board.
   short side goes through the board from the back and sticks out about
   1.2 mm on the front, so nothing needs trimming. The long side reaches
   the Cardputer's sockets, which start 4 mm down, and goes about 4 mm in.
-  A standard header (5.8 mm) would only just touch them; the -15 version
-  (13.2 mm) is too long and could bottom out in the socket.
+  The -15 version (13.2 mm) is too long and could bottom out in the socket.
+  **Unconfirmed: the socket's depth.** M5Stack's own CC1101/NFC Cap (its
+  drawing) has pins only about 6 mm below its body, and it's also screwed
+  down. If the socket turns out shallower than ~8.5 mm, use
+  **TSW-107-07-T-D** instead (5.84 mm long side, 2.54 mm short side, about
+  1 mm on the front): the same reach as M5's Cap. A straightened paperclip
+  pushed into a socket hole until it stops tells you which.
 - Seen from the front with the keyboard side at the top (`^ KEYS` on the
   lid), the odd pins (G26 ... G7) are the top row and pin 1 is the
   square pad, top left. In the device's own frame that's the end **away
