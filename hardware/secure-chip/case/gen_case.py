@@ -55,12 +55,16 @@ RIB_DROP = 1.0            # how far the ribs reach down from the roof
 # The snap: two tabs hang from the lid's left and right edges, down past the
 # board (through its notches) to just above the floor. A bead on each clicks
 # into a window in the tray's side wall. Long, thin tabs flex instead of
-# shearing; the bead has 45-degree ramps both ways so it can come apart and
-# click back as often as you like. Press a bead through its window to open.
+# shearing. The bead has a 45-degree lead-in underneath and a steep hook on
+# top that sits a hair above the window's top edge, so the hook pulls the lid
+# down onto the walls (test print 2: a 45-degree top and 0.1 mm of play left
+# the lid loose). To open, press the beads in through the windows; it still
+# comes apart and clicks back as often as you like.
 TAB_T = 0.7               # tab thickness
 TAB_CLR = 0.1             # tab to wall
-SNAP = 0.3                # bead height: how far it reaches into the window
-BEAD_Z = (3.0, 3.3, 3.6, 3.9)   # bead: ramp up, flat, ramp down (z)
+SNAP = 0.35               # bead height: 0.25 mm of it reaches past the wall face
+BEAD_Z = (3.0, 3.35, 3.75, 3.85)   # bead: 45-degree lead-in, flat, steep hook (z)
+WINDOW_TOP = 3.8          # the hook's ramp meets this edge: a small pull-down
 PEG_DOWN = 4.0            # peg depth into the device's LEGO hole (8 deep)
 PEG_D_DOWN = 4.75         # LEGO hole is 4.8: snug; sand or scale if too tight
 PEG_D_UP = 4.6            # through the board's 5.0 hole
@@ -127,7 +131,7 @@ def tray():
     for side, y0, y1 in TABS:
         wall, _, _, out = tab_x(side)
         xa, xb = sorted((wall - out * 0.05, wall + out * (WALL + 0.5)))
-        body = body.cut(box(xa, y0 - 0.3, xb, y1 + 0.3, BEAD_Z[0] - 0.1, BEAD_Z[3] + 0.1))
+        body = body.cut(box(xa, y0 - 0.3, xb, y1 + 0.3, BEAD_Z[0] - 0.1, WINDOW_TOP))
     # air channels from each covered vent slot out through the side wall
     lo, hi = min(p[0] for p in CASE_OUTLINE), max(p[0] for p in CASE_OUTLINE)
     for (x, y0, y1) in VENTS:

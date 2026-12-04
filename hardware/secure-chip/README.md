@@ -122,10 +122,12 @@ Two printed parts, 27.3 x 18.6 mm and 7.7 mm tall on the device.
   back edges. Two **snap tabs** hang from its left and right edges, down
   past the board through the board's two edge notches to just above the
   floor; a bead on each clicks into a window in the tray's side wall.
-  The tabs are long and thin so they bend rather than shear, and the bead
-  is ramped both ways, so the lid comes off and clicks back on as often as
-  you like. To open: thumbnail notch on the back edge, or press the beads
-  in through the windows. Two tubes underneath press the board down round
+  The tabs are long and thin so they bend rather than shear. The bead has
+  a 45-degree lead-in underneath and a steep hook on top that sits a hair
+  above the window's top edge, so it pulls the lid down onto the walls.
+  To open: press the beads in through the windows (or use the thumbnail
+  notch on the back edge); it clicks back on as often as you like.
+  (Test print 2: a 45-degree top on the bead left the lid loose.) Two tubes underneath press the board down round
   the peg holes (the only spots with no parts), so the board can't lift
   when you pull the case off. `▲ KEYS` on top points at the keyboard side.
   (Test print 1 had a ring with a bead all round instead: too stiff, it

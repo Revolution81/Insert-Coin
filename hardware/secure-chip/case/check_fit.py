@@ -88,7 +88,16 @@ check("tray clear of the header body", vol(tray, header_body) < 1e-3)
 check("tray clear of the device (pegs fit the LEGO holes)", vol(tray, device) < 1e-3,
       f"{vol(tray, device):.4f} mm3")
 check("lid clear of the board", vol(lid, board) < 1e-3, f"{vol(lid, board):.4f} mm3")
-check("lid clear of the tray when closed", vol(lid, tray) < 1e-3, f"{vol(lid, tray):.4f} mm3")
+ov = vol(lid, tray)          # only the snap hooks may touch: they press the window's top edge
+hook_zone = None
+for side, y0, y1 in G.TABS:
+    wall, outer, inner, out = G.tab_x(side)
+    xa, xb = sorted((wall - out * 0.1, wall + out * G.SNAP))
+    z = box((xa + xb) / 2, (y0 + y1) / 2, xb - xa, y1 - y0 + 0.01, G.WINDOW_TOP - 0.1, G.BEAD_Z[3] + 0.01)
+    hook_zone = z if hook_zone is None else hook_zone.union(z)
+outside = vol(lid.cut(hook_zone), tray)
+check("lid clear of the tray when closed, except the snap hooks", outside < 1e-3, f"{outside:.4f} mm3")
+check("snap hooks press on the windows' top edges (pull the lid down)", 1e-4 < ov < 0.2, f"{ov:.4f} mm3")
 for k, s in solids.items():
     check(f"lid clear of {k}", vol(lid, s) < 1e-3)
     check(f"tray clear of {k}", vol(tray, s) < 1e-3)
