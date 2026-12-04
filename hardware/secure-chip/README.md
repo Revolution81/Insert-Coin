@@ -127,7 +127,9 @@ Two printed parts, 27.3 x 18.6 mm and 7.7 mm tall on the device.
   above the window's top edge, so it pulls the lid down onto the walls.
   To open: press the beads in through the windows (or use the thumbnail
   notch on the back edge); it clicks back on as often as you like.
-  (Test print 2: a 45-degree top on the bead left the lid loose.) Two tubes underneath press the board down round
+  (Test print 2: a 45-degree top on the bead left the lid loose.)
+  **Test print 3 (3 Dec, 0.2 mm nozzle): final.** Snaps tight, smooth,
+  crisp lettering, fits the device. Two tubes underneath press the board down round
   the peg holes (the only spots with no parts), so the board can't lift
   when you pull the case off. `▲ KEYS` on top points at the keyboard side.
   (Test print 1 had a ring with a bead all round instead: too stiff, it
@@ -165,8 +167,9 @@ catches) or `TAB_T` (0.7 mm).
 
 Print at 0.12 mm layers (the project file sets it per part): the bead and
 its ramps are only a few layers tall, and the lettering is the lid's first
-layer, so it's cut 0.6 mm deep. A 0.2 mm nozzle sharpens the lettering
-further; the settings in the project file suit it too.
+layer, so it's cut 0.6 mm deep. **Use a 0.2 mm nozzle** (Bambu's 0.2 nozzle on the P1S): it's what made
+the final print smooth with crisp lettering; the project file's settings
+suit it. A 0.4 nozzle works too, with softer lettering.
 
 ## Files
 
