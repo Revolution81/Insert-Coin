@@ -512,16 +512,20 @@ def chip_answers(tag: str) -> bool:
             return chip is not None and bool(chip.info())
         except (OSError, ChipError):
             return False
+    known = False
     for key, chip in list(_OPEN.items()):
         if not key.startswith("hw:") or chip._config is None:
             continue
         try:
             if serial_tag(chip) != tag:
                 continue
+            known = True
             chip.info()
             return True
         except (OSError, ChipError):
             continue
+    if known:
+        return False          # the chip we know stopped answering: no bus scan (other add-ons)
     return find_chip(tag) is not None
 
 

@@ -12,6 +12,10 @@ Newest first. Version numbers follow `core/version.py`; every release is signed 
   watched. The setting is shared by both chips.
 - Chip commands in the signer now take turns (one lock for the chip bus),
   so the once-a-second check can never land in the middle of a PIN check.
+  The check talks only to the chip it already knows (one Info command at
+  its own address); when that chip stops answering it doesn't scan the
+  buses, so add-ons sharing them (NFC Unit on the side port) aren't
+  disturbed.
 
 ## 0.9.8: the right chip says MISSING
 
