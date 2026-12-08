@@ -25,6 +25,8 @@ def settle(app, timeout=10.0):
         if app.idle():
             app.pump()
             if app.idle():
+                if os.environ.get("CZ_RENDER_ALL"):
+                    app.render(0)
                 return
         if time.monotonic() > end:
             raise TimeoutError("app didn't settle")
