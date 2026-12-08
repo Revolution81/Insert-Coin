@@ -225,3 +225,39 @@ def test_a_new_wallet_cut_off_during_chip_setup_picks_up(tmp_path, monkeypatch):
     v.create(PIN, WORDS, "testnet", blank_chip=plug.chip)
     assert v.unlock(PIN).mnemonic == WORDS.strip()
     assert v.chip_tries() == (0, L.TRY_LIMIT)
+
+
+def test_no_wake_comes_near_the_watchdog(tmp_path):
+    """On the device, SET UP CHIP died with 'secure chip: watchdog' (7 Dec):
+    one wake ran setup's whole PIN step, ~30 Counter bumps included. Every
+    wake now stays far inside the chip's 1.3 s."""
+    v, plug = bound(tmp_path)
+    v.unlock(PIN)
+    with pytest.raises(WrongPin):
+        v.unlock("0000")
+    v.change_pin(PIN, NEW)
+    v.chip_tries()
+    assert plug.sim.longest_awake_ms < 300, plug.sim.longest_awake_ms
+
+
+def test_setup_cut_off_before_the_secret_gets_one(tmp_path, monkeypatch):
+    """Cut after the chip took the PIN but before the SECRET was written:
+    the next run must not use the all-zero SECRET."""
+    v, plug = wallet(tmp_path)
+    real = B.BlankChip._encrypted_write
+
+    def cut(self, slot, *a, **k):
+        if slot == L.SECRET:
+            raise KeyboardInterrupt("power cut")
+        return real(self, slot, *a, **k)
+    monkeypatch.setattr(B.BlankChip, "_encrypted_write", cut)
+    with pytest.raises(KeyboardInterrupt):
+        v.bind_blank_chip(PIN, plug.chip)
+    monkeypatch.undo()
+    v.bind_blank_chip(PIN, plug.chip)
+    import base64
+    bc = B.BlankChip(plug.chip, base64.b64decode(v._read()["bc"]["pairing"]))
+    from core.vault import _argon, _hmac, BC_PIN_LABEL
+    secret = bc.unlock(_hmac(_argon(PIN, v._read()["kdf"]), BC_PIN_LABEL))
+    assert secret != bytes(32)
+    assert v.unlock(PIN).mnemonic == WORDS.strip()

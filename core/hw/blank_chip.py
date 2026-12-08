@@ -133,38 +133,47 @@ class BlankChip:
     # ------------------------------------------------------------- unlock
     def unlock(self, pin_key: bytes) -> bytes:
         """The SECRET, for the right PIN. A wrong one costs a try (WrongPin
-        says how many are left); none left raises ChipUsedUp."""
+        says how many are left); none left raises ChipUsedUp.
+
+        Each step is its own short wake: the chip's watchdog sends it to
+        sleep about 1.3 s after waking, so nothing long runs in one go."""
         with self.chip.session():
             self._pair_unlock()
             digest = self._attempt_digest(pin_key)
+        with self.chip.session():
             self._pair_unlock()
             right = self._slot_holds(L.MAIN_PIN, digest)
-            if not right:
+        if not right:
+            with self.chip.session():
                 count = self._counter()
                 self._pair_unlock()
                 match = int.from_bytes(self._read_clear(L.MATCH_COUNT)[0:4], "little") & ~31
-                left = max(0, match - count)
-                if not left:
-                    raise ChipUsedUp("that was the last try: the chip can't unlock again")
-                raise WrongPin(left)
-            self._good_login(digest)
+            left = max(0, match - count)
+            if not left:
+                raise ChipUsedUp("that was the last try: the chip can't unlock again")
+            raise WrongPin(left)
+        self._good_login(digest)
+        with self.chip.session():
             self._pair_unlock()
             return self._encrypted_read(L.SECRET, L.MAIN_PIN, digest)
 
     def _good_login(self, digest: bytes) -> None:
         """After a right PIN: allow TRY_LIMIT more, as COLDCARD does (the
-        match count is a multiple of 32, so Counter0 is bumped up to it)."""
+        match count is a multiple of 32, so Counter0 is bumped up to it).
+        The bumps (up to ~30 Counter commands) each get their own wake."""
         count = self._counter()
         mc = (count + L.TRY_LIMIT + 32) & ~31
         bump = (mc - L.TRY_LIMIT) - count
-        self._pair_unlock()
-        self._encrypted_write(L.MATCH_COUNT, L.MAIN_PIN, digest, P.counter_match(mc))
+        with self.chip.session():
+            self._pair_unlock()
+            self._encrypted_write(L.MATCH_COUNT, L.MAIN_PIN, digest, P.counter_match(mc))
         new = self._counter(add=bump)
         if new != count + bump or new >= mc:
             raise ChipError("chip counter didn't move as expected")
-        self._pair_unlock()
-        self._encrypted_write(L.LAST_GOOD, L.MAIN_PIN, digest,
-                              new.to_bytes(4, "little") + bytes(28))
+        with self.chip.session():
+            self._pair_unlock()
+            self._encrypted_write(L.LAST_GOOD, L.MAIN_PIN, digest,
+                                  new.to_bytes(4, "little") + bytes(28))
 
     # ---------------------------------------------------------- change PIN
     def change_pin(self, old_key: bytes | None, new_key: bytes, secret: bytes | None = None) -> bytes:
@@ -179,24 +188,32 @@ class BlankChip:
                     raise ChipError("the chip already has a PIN")
             else:
                 old_digest = self._attempt_digest(old_key)
+        if old_key is not None:
+            with self.chip.session():
                 self._pair_unlock()
                 if not self._slot_holds(L.MAIN_PIN, old_digest):
                     raise WrongPin(-1)
-                if secret is None:
+            if secret is None:
+                with self.chip.session():
                     self._pair_unlock()
                     secret = self._encrypted_read(L.SECRET, L.MAIN_PIN, old_digest)
+        with self.chip.session():
             self._pair_unlock()
             new_digest = self._attempt_digest(new_key)
+        with self.chip.session():
             self._pair_unlock()
             self._encrypted_write(L.MAIN_PIN, L.MAIN_PIN, old_digest, new_digest)
+        with self.chip.session():
             self._pair_unlock()
             if not self._slot_holds(L.MAIN_PIN, new_digest):
                 raise ChipError("the new PIN didn't take")
-            if secret is None:
-                secret = os.urandom(32)
+        if secret is None:
+            secret = os.urandom(32)
+        with self.chip.session():
             self._pair_unlock()
             self._encrypted_write(L.SECRET, L.MAIN_PIN, new_digest, secret)
-            self._good_login(new_digest)
+        self._good_login(new_digest)
+        with self.chip.session():
             self._pair_unlock()
             if self._encrypted_read(L.SECRET, L.MAIN_PIN, new_digest) != secret:
                 raise ChipError("the secret didn't read back")
@@ -238,13 +255,12 @@ def write_config(chip: ATECC, planned: bytes) -> None:
     problems = L.check(planned, current)
     if problems:
         raise ChipError("; ".join(problems))
-    with chip.session():
-        for word in range(4, 32):
-            if word == 21:                    # UserExtra and the lock bytes: never written
-                continue
-            chunk = planned[word * 4:word * 4 + 4]
-            if chunk != current[word * 4:word * 4 + 4]:
-                chip.raw(OP_WRITE, 0x00, word, chunk)
+    for word in range(4, 32):                 # each write its own wake (watchdog)
+        if word == 21:                        # UserExtra and the lock bytes: never written
+            continue
+        chunk = planned[word * 4:word * 4 + 4]
+        if chunk != current[word * 4:word * 4 + 4]:
+            chip.raw(OP_WRITE, 0x00, word, chunk)
     chip.forget_config()
     back = chip.config()
     if back != planned:
@@ -278,11 +294,10 @@ def write_slots(chip: ATECC, pairing: bytes) -> None:
         L.MATCH_COUNT: P.counter_match(1024),     # COLDCARD's start value
         L.DURESS_PIN: ZEROS,
     }
-    with chip.session():
-        for slot in range(16):
-            if slot in (0, 15):
-                continue
-            chip.raw(OP_WRITE, 0x82, P.data_p2(slot), values.get(slot, ZEROS))
+    for slot in range(16):                    # each write its own wake (watchdog)
+        if slot in (0, 15):
+            continue
+        chip.raw(OP_WRITE, 0x82, P.data_p2(slot), values.get(slot, ZEROS))
 
 
 def lock_data(chip: ATECC) -> None:
@@ -319,5 +334,8 @@ def set_up(chip: ATECC, pin_key: bytes, pairing: bytes | None = None) -> tuple[b
         lock_data(chip)
     bc = BlankChip(chip, pairing)
     if bc.has_pin():                                  # set before the stop: just read it
-        return pairing, bc.unlock(pin_key)
+        secret = bc.unlock(pin_key)
+        if secret == ZEROS:                           # stopped before the SECRET went in
+            secret = bc.change_pin(pin_key, pin_key, os.urandom(32))
+        return pairing, secret
     return pairing, bc.change_pin(None, pin_key)

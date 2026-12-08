@@ -41,7 +41,22 @@ class Refused(Exception):
         self.status = status
 
 
+WATCHDOG_MS = 1000      # the real chip's is 1.3 s (typical); kept shorter here for margin
+
+
+def _cost_ms(op: int, pkt: bytes) -> float:
+    """Roughly what a command takes on the device: its execution time (the
+    driver waits EXEC_MS), plus the I2C transfer and the Linux overhead."""
+    from .atecc import EXEC_MS
+    return EXEC_MS.get(op, 50) + 3 + len(pkt) * 0.1
+
+
 class Sim608:
+    """Also models the chip's watchdog: from wake, the chip has about 1.3 s
+    before it falls asleep (forgetting TempKey and any CheckMac
+    authorization), and it refuses a command that won't finish in time
+    (status 0xEE). longest_awake_ms says how close any wake came."""
+
     def __init__(self, config: bytes = BLANK_608B_CONFIG, seed: bytes | None = None):
         self.config = bytearray(config)
         rnd = seed or os.urandom(32)
@@ -50,6 +65,8 @@ class Sim608:
         self.data = [bytearray(32) for _ in range(16)]
         self.counters = [0, 0]
         self.awake = False
+        self.awake_ms = 0.0
+        self.longest_awake_ms = 0.0
         self.log: list[tuple] = []            # (opcode, p1, p2) of every command
         self.unplugged = False
         self._forget()
@@ -89,6 +106,8 @@ class Sim608:
     def wake(self):
         if self.unplugged:
             raise OSError("no chip")
+        if not self.awake:
+            self.awake_ms = 0.0
         self.awake = True
 
     def sleep(self):
@@ -107,6 +126,11 @@ class Sim608:
             raise OSError("no chip")
         if not self.awake:
             raise OSError("chip asleep: no ACK")
+        cost = _cost_ms(pkt[2] if len(pkt) > 2 else 0, pkt)
+        if self.awake_ms + cost > WATCHDOG_MS:
+            return self._reply(bytes([0xEE]))     # won't finish before the watchdog
+        self.awake_ms += cost
+        self.longest_awake_ms = max(self.longest_awake_ms, self.awake_ms)
         body = pkt[1:]
         n = body[0]
         if crc16(body[:n - 2]) != body[n - 2:n]:

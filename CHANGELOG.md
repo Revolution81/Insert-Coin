@@ -2,6 +2,17 @@
 
 Newest first. Version numbers follow `core/version.py`; every release is signed (see `tools/release.py`).
 
+## 0.9.7: the blank chip's watchdog
+
+- **Fixed (found on chip #1, 7 Dec): "secure chip: watchdog"** during SET
+  UP CHIP, and unlocks that needed 2-3 tries afterwards. The chip falls
+  asleep about 1.3 s after it wakes, and 0.9.6 ran a whole PIN step in one
+  wake, up to ~30 Counter bumps included; each retry got further because
+  fewer bumps were left. Every step now gets its own short wake (the longest
+  well under 0.3 s), and the simulator models the watchdog so the tests
+  catch it. Nothing on the chip was lost: it writes the new limit before
+  the bumps, and a setup cut short before the secret went in gets one now.
+
 ## 0.9.6: the blank chip in the wallet
 
 Not yet tried on a real chip: the next step is the sacrificial test on
