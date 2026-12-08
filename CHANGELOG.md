@@ -11,6 +11,12 @@ Newest first. Version numbers follow `core/version.py`; every release is signed 
   actual "doesn't match" status means another pairing, and "used up" also
   needs the chip's counters to agree. Anything else is a plain error; the
   next try works.
+- **Fixed: the TRY LIMIT TEST's "TEST PASSED" screen couldn't be drawn**
+  (a window colour the screens don't have), which would have crashed the
+  signer's screen at the end of the test. The chip test now draws every
+  new screen, so this kind of mistake fails the tests.
+- SET UP CHIP?'s warning fits one page; TEST CHIP › HOW TO TEST lists the
+  pull-while-unlocked check.
 - Overnight checks on the simulator (watchdog modelled): chip #1's night
   replayed (0.9.6's failed setup and 2-try unlocks, at 8 different
   watchdog timings), then 0.9.10 on the same chip and card: 40 unlocks in

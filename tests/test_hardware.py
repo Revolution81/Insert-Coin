@@ -245,11 +245,13 @@ def test_blank_chip_from_setup_to_used_up(app, monkeypatch):  # noqa: F811
     chip_menu(app, m5=False)
     _row(app, "SET UP CHIP")
     assert app.visible.title == "SET UP CHIP?"
+    app.render(0)                                    # every new screen must draw
     press(app, "KEY_Z")
     enter(app)                                       # YES
     type_text(app, "1234")
     enter(app)
     assert app.visible.title == "CHIP SET UP", getattr(app.visible, "error", "")
+    app.render(0)                                    # every new screen must draw
     enter(app)
     assert chip_state(app) == "in_use" and app.hw["chip"]["blank_chip"]
     from ui.hardware_flow import _chip_row
@@ -271,6 +273,7 @@ def test_blank_chip_from_setup_to_used_up(app, monkeypatch):  # noqa: F811
     chip_menu(app, m5=False)
     assert _names(app) == ["TRIES LEFT", "TEST CHIP", "LOCK IF PULLED", "STOP USING IT"]
     _row(app, "TRIES LEFT")
+    app.render(0)
     assert app.visible.lines[0] == f"Tries left: {L.TRY_LIMIT}"
     press(app, "KEY_BACKSPACE")
     _row(app, "TEST CHIP")
@@ -280,12 +283,14 @@ def test_blank_chip_from_setup_to_used_up(app, monkeypatch):  # noqa: F811
     type_text(app, "1234")
     enter(app)
     assert app.visible.title == "TEST PASSED", getattr(app.visible, "error", "")
+    app.render(0)                                    # every new screen must draw
     assert f"after {L.TRY_LIMIT} wrong PINs, and" in app.visible.lines
     enter(app)
     settle(app)
     type_text(app, "1234")                           # the right PIN: refused now
     enter(app)
     assert app.visible.title == "CHIP USED UP"
+    app.render(0)                                    # every new screen must draw
     press(app, "KEY_Z")
     enter(app)                                       # WIPE
     press(app, "KEY_Z")

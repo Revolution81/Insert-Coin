@@ -1490,12 +1490,10 @@ def setup_chip(c):
                  note="Locks the chip for good")
     c.push(ConfirmScreen("SET UP CHIP?", [
         "PERMANENT: the chip locks",
-        "forever and works only with",
-        "this seed and this card.",
-        "Duress, wipe and game PINs",
-        "are turned off for now.",
-        "Unplugging during setup is",
-        "safe: run it again, same PIN."], go, danger=True))
+        "for good, for this seed and",
+        "card only. No duress, wipe",
+        "or game PINs with it yet.",
+        "Power cut? Run it again."], go, danger=True))
 
 
 def use_up_chip(c):
@@ -1510,7 +1508,7 @@ def use_up_chip(c):
                      "too. This wallet can't open",
                      "now: WIPE it from the unlock",
                      "screen, then restore from",
-                     "your words."], border="green"), r),
+                     "your words."], border="cyan"), r),
                  note="Right PIN, then 13 wrong")
     c.push(ConfirmScreen("USE UP CHIP?", [
         "TEST CHIPS ONLY. Sends wrong",

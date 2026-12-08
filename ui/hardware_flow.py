@@ -271,6 +271,7 @@ TEST_STEPS = [
     "  Right PIN: back to 13.",
     "3 Pull the chip: unlock says",
     "  not connected, no try lost.",
+    "  Unlocked, pull it: locks.",
     "4 Copy the card (PC), 2 wrong",
     "  PINs, put the copy back:",
     "  TRIES LEFT still 11.",
