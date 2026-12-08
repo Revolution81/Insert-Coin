@@ -188,6 +188,9 @@ and passes against simulated cards. Read-only first, then small amounts.
 Do it once with the **NFC Unit** on the side port (hold the card on the
 Unit; the blank chip can stay on the header) and once with the **NFC Cap**
 (on the back; not with the blank chip, they share the header).
+With insert-coin-debug.txt on the card, the boot log's `nfc:` lines say how
+far each tap got: `no card`, `card answered`, `selected`, `ISO-DEP`, or
+`failed: ...`.
 
 **SATSCARD** (mainnet card: the wallet must be on Bitcoin, or it says
 CARD IS FOR MAINNET)

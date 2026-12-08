@@ -458,3 +458,41 @@ def test_cc1101_put_to_sleep():
     assert st["state"] == "asleep"
     assert spi.sent[0] == [0x30] and spi.sent[-1] == [0x39]   # SRES first, SPWD last
     assert not any(cmd[0] in (0x35, 0x3F) for cmd in spi.sent)   # never STX, never FIFO
+
+
+def test_reader_setup_opens_the_receiver_in_time():
+    """Found on the device (8 Dec): with the mask-receive step at 512/fc the
+    receiver stayed shut ~600 us after REQA, and no card was ever heard. The
+    reader must use 64/fc steps (M5Stack's library leaves its default),
+    switch the field on with the chip's collision avoidance, and take the
+    anticollision answer with the CRC check as the library does."""
+    from core.hw import nfc
+
+    class Bus:
+        def __init__(self):
+            self.regs = {nfc.REG_IC_ID: (nfc.IC_TYPE << 3) | 2, nfc.REG_OPCTRL: nfc.EN}
+            self.sent = []
+
+        def xfer(self, data):
+            self.sent.append(list(data))
+            op = data[0]
+            if op & 0xC0 == 0x40 and op != nfc.OP_READ_FIFO:          # register read
+                reg = op & 0x3F
+                return [0] + [self.regs.get(reg + i, 0) for i in range(len(data) - 1)]
+            if op & 0xC0 == 0x00 and len(data) > 1:                    # register write
+                for i, v in enumerate(data[1:]):
+                    self.regs[(op & 0x3F) + i] = v
+            return [0] * len(data)
+
+        def close(self):
+            pass
+
+    bus = Bus()
+    chip = nfc.ST25R3916(bus)
+    chip.start()
+    assert bus.regs[nfc.REG_TIMER_EMV] & 0x08 == 0          # mask-receive step 64/fc
+    assert bus.regs[nfc.REG_TIMER_EMV] & 0x01                # no-response step 4096/fc
+    bus.sent.clear()
+    chip.field_on()
+    assert [nfc.CMD_INITIAL_FIELD_ON] in bus.sent
+    assert bus.regs[nfc.REG_OPCTRL] & (nfc.TX_EN | nfc.RX_EN) == nfc.TX_EN | nfc.RX_EN

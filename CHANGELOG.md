@@ -2,6 +2,21 @@
 
 Newest first. Version numbers follow `core/version.py`; every release is signed (see `tools/release.py`).
 
+## 0.9.12: the NFC reader hears cards
+
+- **Fixed (found 8 Dec on the device, Cap and Unit alike): both readers
+  were found, but no card was ever detected.** The reader set its
+  receive-mask timer in 512/fc steps (a value from M5Stack's *card
+  emulation* setup), which kept the receiver shut ~600 us after asking
+  "any card there?"; cards answer at ~90 us. Now 64/fc steps, as M5Stack's
+  reader code. Also as M5Stack's library: the field goes on through the
+  chip's collision avoidance, the anticollision answer is read the same
+  way, and a parity flag alone no longer throws a good frame away.
+- Each NFC step goes to the boot log once (field on, no card, card
+  answered, selected, ISO-DEP, or where it failed), with no card numbers
+  or data, so the next try shows exactly how far it got.
+- Not yet confirmed with a real card.
+
 ## 0.9.11: SATSCARD and TAPSIGNER in full
 
 Never tried on real cards yet (docs/HARDWARE_TEST.md 8a): it follows

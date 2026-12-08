@@ -45,6 +45,7 @@ B_OVER1, B_OVER2, B_UNDER1, B_UNDER2 = 0x30, 0x31, 0x32, 0x33
 
 CMD_SET_DEFAULT, CMD_STOP, CMD_TX_CRC, CMD_TX_NOCRC = 0xC1, 0xC2, 0xC4, 0xC5
 CMD_REQA, CMD_WUPA, CMD_RESET_RXGAIN, CMD_ADJUST_REG = 0xC6, 0xC7, 0xD5, 0xD6
+CMD_INITIAL_FIELD_ON = 0xC8                  # RF collision avoidance, then the field
 CMD_CLEAR_FIFO, CMD_TEST_ACCESS = 0xDB, 0xFC
 
 EN, RX_EN, TX_EN, WU = 0x80, 0x40, 0x08, 0x04
@@ -53,7 +54,7 @@ OSC_OK = 0x10
 # 32-bit IRQ word: main << 24 | timer/nfc << 16 | error << 8 | passive target
 I_OSC, I_RXS, I_RXE, I_TXE, I_COL = 0x80 << 24, 0x20 << 24, 0x10 << 24, 0x08 << 24, 0x04 << 24
 I_NRE = 0x40 << 16
-I_ERRORS = 0xF0 << 8          # crc, parity, soft and hard framing
+I_ERRORS = 0xB0 << 8          # crc, soft and hard framing (not parity: as M5Stack's library)
 IC_TYPE = 0x05
 
 FC = 13.56e6
@@ -392,10 +393,19 @@ class ST25R3916:
         self.write(REG_RX4, 0x22)
         self.cmd(CMD_RESET_RXGAIN)
         self.write(REG_MASK_MAIN, 0, 0, 0, 0x02)
-        self.write(REG_TIMER_EMV, 0x09)                 # mrt step 512/fc, nrt step 4096/fc
+        # nrt step 4096/fc (set_timeout counts in those); mrt step 64/fc, so the
+        # receiver opens ~75 us after sending. 0.9.11 had mrt step 512/fc (that
+        # is M5Stack's *card emulation* setting): the receiver stayed shut
+        # ~600 us, past the card's answer to REQA at ~90 us, so no card was
+        # ever heard (found 8 Dec on the device, Cap and Unit alike)
+        self.write(REG_TIMER_EMV, 0x01)
 
     def field_on(self):
+        """As M5Stack's library: the chip's own collision avoidance switches
+        the field on, then the transmitter and receiver are enabled."""
         self.cmd(CMD_STOP)
+        self.cmd(CMD_INITIAL_FIELD_ON)
+        time.sleep(0.005)
         self.modify(REG_OPCTRL, TX_EN | RX_EN, 0)
         self.field = True
         time.sleep(0.005)                               # guard time before the first command
@@ -417,7 +427,7 @@ class ST25R3916:
                     pass
             else:
                 raise NFCError("no answer")
-        if irq & I_ERRORS:
+        if irq & I_ERRORS and not irq & I_RXE:
             raise NFCError("garbled answer")
         n, _ = self.fifo_count()
         return self.fifo_read(n)
@@ -460,7 +470,7 @@ class ST25R3916:
             sel = 0x91 + 2 * level
             self.set_timeout(8)
             self.write(REG_ISO14443A, ANTCL)
-            self.modify(REG_AUX_DEF, NO_CRC_RX, 0)
+            self.modify(REG_AUX_DEF, 0, NO_CRC_RX)      # as M5Stack's library
             self.irqs()
             self.cmd(CMD_CLEAR_FIFO)
             self.fifo_load(bytes([sel, 0x20]))
@@ -574,17 +584,35 @@ class Reader:
     def poll(self) -> Tag | None:
         if not self.chip.field:
             self.chip.field_on()
-        if self.chip.reqa() is None:
-            return None
-        uid, sak = self.chip.select()
-        if not sak & 0x20:
-            raise NFCError("that card doesn't speak ISO-DEP (not a tap card)")
-        dep = IsoDep(self.chip.transceive)
-        dep.rats()
-        return Tag(uid, dep.apdu)
+            self._log("field on")
+        try:
+            atqa = self.chip.reqa()
+            if atqa is None:
+                self._log("no card")
+                return None
+            self._log(f"card answered: ATQA {atqa.hex()}")
+            uid, sak = self.chip.select()
+            self._log(f"selected: UID {len(uid)} bytes, SAK {sak:02x}")
+            if not sak & 0x20:
+                raise NFCError("that card doesn't speak ISO-DEP (not a tap card)")
+            dep = IsoDep(self.chip.transceive)
+            ats = dep.rats()
+            self._log(f"ISO-DEP: ATS {len(ats)} bytes, frame {dep.fsc}, wait {dep.fwt_ms:.0f} ms")
+            return Tag(uid, dep.apdu)
+        except NFCError as e:
+            self._log(f"failed: {e}")
+            raise
+
+    def _log(self, what: str) -> None:
+        """To the boot log, each change once (no card numbers or data)."""
+        if what != getattr(self, "_last", None):
+            self._last = what
+            import sys
+            print(f"nfc: {what}", file=sys.stderr, flush=True)
 
     def stop(self):
         self.chip.field_off()
+        self._log("field off")
 
     def close(self):
         self.chip.close()
