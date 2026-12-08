@@ -185,8 +185,9 @@ missing, we change the boot config and reboot.
 
 Never tried on real cards: the code follows Coinkite's protocol document
 and passes against simulated cards. Read-only first, then small amounts.
-The NFC Cap is on the top header, so the blank chip can't be there at the
-same time.
+Do it once with the **NFC Unit** on the side port (hold the card on the
+Unit; the blank chip can stay on the header) and once with the **NFC Cap**
+(on the back; not with the blank chip, they share the header).
 
 **SATSCARD** (mainnet card: the wallet must be on Bitcoin, or it says
 CARD IS FOR MAINNET)

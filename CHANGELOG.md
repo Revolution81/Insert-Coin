@@ -24,6 +24,8 @@ Coinkite's protocol document and passes against simulated cards.
   opened current slot shows its address and balance too.
 - The card's own signature on a key change (derive) is now checked.
 - Codes up to 32 digits (a TAPSIGNER's changed code can be longer than 6).
+- TAP CARD says where to hold the card: on the NFC Unit when that's the
+  reader, on the back for the Cap.
 
 ## 0.9.10: a glitch is never "used up"
 

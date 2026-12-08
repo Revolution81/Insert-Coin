@@ -116,7 +116,7 @@ class TapScreen(Screen):
 
         def failed(app, e):
             session.close()
-            app.push(MessageScreen("CAN'T READ IT", [str(e)[:60], "", "Hold it flat on the back",
+            app.push(MessageScreen("CAN'T READ IT", [str(e)[:60], "", "Hold it flat " + _where(app),
                                                      "and keep it still."], border="red"))
         app.pop()
         app.job("READING CARD...", read, got, failed)
@@ -140,9 +140,15 @@ class TapScreen(Screen):
             what = {"satscard": "a SATSCARD", "tapsigner": "a TAPSIGNER"}.get(self.want,
                                                                            "a SATSCARD or TAPSIGNER")
             t.text(d, (W // 2, 88), f"Hold {what}", BODY, "white", align="center")
-            t.text(d, (W // 2, 102), "flat on the back.", BODY, "white", align="center")
+            t.text(d, (W // 2, 102), f"flat {_where(app)}.", BODY, "white", align="center")
         t.text(d, (W // 2, 138), "HOME CANCEL", TINY, "grey", align="center")
         return img
+
+
+def _where(app) -> str:
+    """Where to hold the card: on the NFC Unit (side port), or on the back
+    (the Cap's antenna)."""
+    return "on the NFC Unit" if app.hw.get("nfc", {}).get("reader") == "unit" else "on the back"
 
 
 def _wrap(text, n):

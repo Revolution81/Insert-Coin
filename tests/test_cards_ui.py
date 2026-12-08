@@ -241,3 +241,14 @@ def test_satscard_opened_slot_swept(app, monkeypatch):  # noqa: F811
     tx = Transaction.parse(sent[0].raw)
     verify_tx(tx, [(address_to_scriptpubkey(slot0).data, 40_000)])
     assert card.slots[1]["state"] == "sealed"         # the new slot stays sealed
+
+
+def test_tap_screen_says_where_to_hold_the_card(app):  # noqa: F811
+    from ui.nfc_flow import _where
+    create_wallet(app)
+    with_card(app, cktap.SimSatscard())
+    assert _where(app) == "on the back"
+    app.hw["nfc"]["reader"] = "unit"
+    assert _where(app) == "on the NFC Unit"
+    press(app, "KEY_T")
+    app.render(0)
