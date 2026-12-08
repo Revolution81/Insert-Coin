@@ -1222,7 +1222,7 @@ def verify_backup(c, files):
     head = ["Every copy opens and is", "unchanged."] if not bad else [
         f"{bad} of {len(ok)} won't open: damaged,", "changed, or another seed's."]
     _final(c, MessageScreen("BACKUP CHECK", (head + [""] + lines)[:12],
-                            border="red" if bad else "green"), {"ok": ok})
+                            border="red" if bad else "cyan"), {"ok": ok})
 
 
 def child_seed(c):

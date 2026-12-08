@@ -15,6 +15,10 @@ Newest first. Version numbers follow `core/version.py`; every release is signed 
   (a window colour the screens don't have), which would have crashed the
   signer's screen at the end of the test. The chip test now draws every
   new screen, so this kind of mistake fails the tests.
+- **Fixed the same mistake in VERIFY BACKUP** (since 0.8.x): with every copy
+  fine, its BACKUP CHECK screen asked for the same missing colour, so a
+  good check would have crashed the signer's screen. A new test checks
+  every window colour any screen asks for.
 - SET UP CHIP?'s warning fits one page; TEST CHIP › HOW TO TEST lists the
   pull-while-unlocked check.
 - Overnight checks on the simulator (watchdog modelled): chip #1's night

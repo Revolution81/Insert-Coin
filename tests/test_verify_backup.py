@@ -36,7 +36,8 @@ def test_verify_all_copies(app, tmp_path, monkeypatch):  # noqa: F811
     enter(app)                                       # VERIFY BACKUP
     settle(app)
     v = app.visible
-    assert isinstance(v, MessageScreen) and v.title == "BACKUP CHECK" and v.border == "green"
+    assert isinstance(v, MessageScreen) and v.title == "BACKUP CHECK" and v.border == "cyan"
+    app.render(0)                                    # it draws ("green" didn't, 7 Dec)
     assert sum(1 for line in v.lines if line.startswith("OK")) == 2
     enter(app)
     settle(app)
