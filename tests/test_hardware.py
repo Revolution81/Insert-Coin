@@ -1,6 +1,7 @@
 """
 Secure chip and fingerprint add-ons, against the protocol-level simulators.
 """
+import os
 import pytest
 
 import core.hw.atecc as atecc
@@ -215,13 +216,102 @@ def test_blank_chip_shows_info(app, monkeypatch):  # noqa: F811
     assert rows["SECURE CHIP"] == "GPIO" and rows["M5 SECURE CHIP"] == "NONE"
     chip_menu(app, m5=False)
     assert isinstance(app.visible, MenuScreen)
-    assert [it[0] for it in app.visible.items] == ["DRY RUN", "ABOUT BLANK CHIPS"]
+    assert [it[0] for it in app.visible.items] == ["DRY RUN", "SET UP CHIP", "ABOUT BLANK CHIPS"]
     app.visible.sel = 0
     press(app, "KEY_ENTER")                          # the dry run, through the real signer
     assert app.visible.title == "DRY RUN" and "nothing was written." in app.visible.lines
     press(app, "KEY_BACKSPACE")
     with pytest.raises(SignerError):
-        app.signer.local.bind_chip(pin="1234")
+        app.signer.local.bind_chip(pin="1234")       # USE IT is for ready chips only
+
+
+def _row(app, name):
+    items = app.visible.items() if callable(app.visible.items) else app.visible.items
+    app.visible.sel = [it[0] for it in items].index(name)
+    enter(app)
+
+
+def test_blank_chip_from_setup_to_used_up(app, monkeypatch):  # noqa: F811
+    """The TEST CHIP sequence on the simulated ATECC608B, through the screens."""
+    from core.hw import atecc_layout as L
+    from ui.hardware_flow import chip_menu
+    monkeypatch.setenv("CZ_SE", "sim-blank")
+    app.refresh_hardware()
+    create_wallet(app)
+    chip_menu(app, m5=False)
+    _row(app, "SET UP CHIP")
+    assert app.visible.title == "SET UP CHIP?"
+    press(app, "KEY_Z")
+    enter(app)                                       # YES
+    type_text(app, "1234")
+    enter(app)
+    assert app.visible.title == "CHIP SET UP", getattr(app.visible, "error", "")
+    enter(app)
+    assert chip_state(app) == "in_use" and app.hw["chip"]["blank_chip"]
+    assert app.signer.chip_tries() == {"wrong": 0, "left": L.TRY_LIMIT, "ended": False}
+
+    app.lock(full=True)                              # a wrong PIN, then the right one
+    settle(app)
+    type_text(app, "9999")
+    enter(app)
+    assert "9 tries left" in app.visible.error
+    assert app.signer.chip_tries()["wrong"] == 1
+    type_text(app, "1234")
+    enter(app)
+    assert app.signer.status()["unlocked"]
+    assert app.signer.chip_tries()["left"] == L.TRY_LIMIT
+
+    chip_menu(app, m5=False)
+    assert [it[0] for it in app.visible.items] == ["TRIES LEFT", "TEST CHIP", "STOP USING IT"]
+    _row(app, "TRIES LEFT")
+    assert app.visible.lines[0] == f"Tries left: {L.TRY_LIMIT}"
+    press(app, "KEY_BACKSPACE")
+    _row(app, "TEST CHIP")
+    _row(app, "TRY LIMIT TEST")
+    press(app, "KEY_Z")
+    enter(app)                                       # YES
+    type_text(app, "1234")
+    enter(app)
+    assert app.visible.title == "TEST PASSED", getattr(app.visible, "error", "")
+    assert f"after {L.TRY_LIMIT} wrong PINs, and" in app.visible.lines
+    enter(app)
+    settle(app)
+    type_text(app, "1234")                           # the right PIN: refused now
+    enter(app)
+    assert app.visible.title == "CHIP USED UP"
+    press(app, "KEY_Z")
+    enter(app)                                       # WIPE
+    press(app, "KEY_Z")
+    enter(app)                                       # YES, on the signer's screen
+    assert not app.signer.status()["has_seed"]
+
+
+def test_new_wallet_on_a_blank_chip_from_the_start(app, monkeypatch):  # noqa: F811
+    """No copy that opens with the PIN alone is ever written."""
+    from core.hw import atecc
+    from core.vault import _argon
+    monkeypatch.setenv("CZ_SE", "sim-blank")
+    app.refresh_hardware()
+    create_wallet(app, pin="1234", use_chip=True)
+    v = app.signer.local.vault
+    assert v.info()["blank_chip"] and atecc._sim_singleton(True).data_locked
+    body = v._read()
+    assert v._try_key(_argon("1234", body["kdf"]), body) is None
+    assert not os.path.exists(v.pending_path)
+    app.lock(full=True)
+    settle(app)
+    type_text(app, "1234")
+    enter(app)
+    assert app.signer.status()["unlocked"]
+
+
+def test_setup_chip_needs_a_wallet(app, monkeypatch):  # noqa: F811
+    from ui.hardware_flow import chip_menu
+    monkeypatch.setenv("CZ_SE", "sim-blank")
+    app.refresh_hardware()
+    chip_menu(app, m5=False)
+    _row(app, "SET UP CHIP")
+    assert app.visible.title == "SET UP CHIP" and "first: the chip is set up" in app.visible.lines
 
 
 # ------------------------------------------------- chip offered at wallet setup

@@ -118,8 +118,8 @@ SEEDVAULT_MAX = 20
 class Signer:
     def __init__(self, directory: str, auto_lock_s: int = 120):
         self.dir = directory
-        from .hw.atecc import open_chip
-        self.vault = Vault(directory, chip_factory=open_chip)
+        from .hw.atecc import find_chip, open_chip
+        self.vault = Vault(directory, chip_factory=open_chip, chip_finder=find_chip)
         self.auto_lock_s = auto_lock_s
         self._root: bip32.HDKey | None = None
         self._network: str | None = None
@@ -158,7 +158,7 @@ class Signer:
 
     def setup(self, pin: str, mnemonic: str, network: str, passphrase: str = "",
               store_passphrase: bool = False, max_tries: int = 10,
-              use_chip: bool = False) -> dict:
+              use_chip: bool | str = False) -> dict:
         if self.vault.exists():
             raise SignerError("a seed already exists; wipe first")
         if network not in NETWORKS:
@@ -173,15 +173,22 @@ class Signer:
             mnemonic = seedlib.normalize(mnemonic)
             if not seedlib.is_valid(mnemonic):
                 raise SignerError("invalid mnemonic")
-        chip_slot = None
-        if use_chip:
+        chip_slot, blank = None, None
+        if use_chip not in (True, False, "blank"):
+            raise SignerError("bad use_chip")
+        if use_chip == "blank":                    # PERMANENT for the chip (the screen said so)
+            blank = self._blank_chip(allow_guard=os.path.exists(self.vault.pending_path))
+            if blank is None:
+                raise SignerError("no blank chip found")
+        elif use_chip:
             from .hw.atecc import open_chip
             _, st = open_chip()
             if st.get("state") != "ready":
                 raise SignerError("no usable secure chip found")
             chip_slot = st["slot"]
         self.vault.create(pin, mnemonic, network,
-                          passphrase if store_passphrase else None, max_tries, chip_slot)
+                          passphrase if store_passphrase else None, max_tries, chip_slot,
+                          blank_chip=blank)
         return self._open(self.vault.unlock(pin), passphrase)
 
     def unlock(self, pin: str, passphrase: str | None = None) -> dict:
@@ -259,12 +266,86 @@ class Signer:
     # -------------------------------------------------------- secure chip
     def chip_status(self) -> dict:
         """What's plugged in, and whether the vault uses it. No PIN needed:
-        the UI shows this in the status bar."""
-        from .hw.atecc import open_chip
-        _, st = open_chip()
+        the UI shows this in the status bar. With the seed on a chip, the
+        main status is that chip's (wherever it sits), or "absent"."""
+        from .hw.atecc import open_chip, serial_tag
+        chip, st = open_chip()
         st = dict(st)
-        st["in_use"] = bool(self.vault.exists() and self.vault.info().get("secure_chip"))
+        tag = self.vault.chip_tag() if self.vault.exists() else None
+        st["in_use"] = tag is not None
+        st["setup_pending"] = os.path.exists(self.vault.pending_path)   # a chip setup cut short
+        if tag is not None:
+            st["blank_chip"] = bool(self.vault.info().get("blank_chip"))
+            mine = [f for f in st.get("found", []) if f.get("serial")
+                    and hashlib.sha256(bytes.fromhex(f["serial"])).hexdigest()[:16] == tag]
+            if mine:
+                st.update({k: v for k, v in mine[0].items() if k != "found"})
+            elif not (chip is not None and serial_tag(chip) == tag):
+                st.update(state="absent", serial=None)
         return st
+
+    def _blank_chip(self, allow_guard: bool = False):
+        """The blank ATECC608 to set up (the simulator with CZ_SE=sim-blank).
+        allow_guard: also one already locked by Insert Coin (a setup cut short)."""
+        from .hw import atecc
+        states = ("blank", "guard") if allow_guard else ("blank",)
+        if os.environ.get("CZ_SE") == "sim-blank":
+            chip, st = atecc.open_chip()
+            return chip if st.get("state") in states else None
+        for c, st in atecc.scan_chips():
+            if st.get("state") in states:
+                return c
+        return None
+
+    def setup_blank_chip(self, pin: str) -> dict:
+        """PERMANENT for the chip: lock a blank ATECC608 as this seed's PIN
+        guard (core/vault.py bind_blank_chip). Run again after a power cut
+        with the same PIN, it carries on."""
+        from .hw import blank_chip
+        chip = self._blank_chip(allow_guard=os.path.exists(self.vault.pending_path))
+        if chip is None:
+            raise SignerError("no blank chip found")
+        try:
+            self.vault.bind_blank_chip(pin, chip)
+        except blank_chip.NotThisChip:
+            raise SignerError("that chip was set up with another card")
+        self._duress = self._wipe_set = False
+        self._game = None
+        return self.chip_status()
+
+    def chip_tries(self) -> dict:
+        """The blank chip's own count: wrong PINs since the last right one,
+        and tries left before it refuses for good. No PIN needed."""
+        from .vault import ChipUsedUp
+        try:
+            wrong, left = self.vault.chip_tries()
+        except ChipUsedUp:
+            return {"wrong": None, "left": 0, "ended": True}
+        return {"wrong": wrong, "left": left, "ended": False}
+
+    def use_up_chip(self, pin: str) -> dict:
+        """TEST CHIP: wrong PINs into the chip until it refuses for good,
+        then the right PIN, which must be refused too. Ends this wallet:
+        WIPE and restore (or set up a new chip) afterwards."""
+        n = self.vault.use_up_chip(pin)
+        self.lock()
+        return {"wrong_pins": n}
+
+    def wipe_used_up(self) -> None:
+        """Start again when the seed's chip can't open it any more (used up
+        or ended). No PIN: none can be proven. Refused while it still can."""
+        from .vault import ChipMissing, ChipUsedUp
+        if not (self.vault.exists() and self.vault.info().get("blank_chip")):
+            raise SignerError("the seed isn't on a blank chip")
+        try:
+            left = self.vault.chip_tries()[1]
+        except ChipUsedUp:
+            left = 0
+        except ChipMissing:
+            raise SignerError("plug the chip in first")
+        if left:
+            raise SignerError("the chip still works: use WIPE with your PIN")
+        self.wipe_all()
 
     def chip_dry_run(self) -> dict:
         """Read a blank chip and say what the setup would write: reads

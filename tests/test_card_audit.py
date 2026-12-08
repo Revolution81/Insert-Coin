@@ -102,3 +102,27 @@ def test_wrong_pin_on_a_no_chip_wallet_is_not_a_pass(mod, tmp_path, capsys):
 def test_plain_text_leaks_are_found(mod, tmp_path, capsys, plant, what):
     code, out = run(mod, card(tmp_path, chip_from_start=True, plant=plant), capsys, WORDS)
     assert code == 1 and what in out
+
+
+def blank_chip_card(tmp_path):
+    from core.hw.atecc import ATECC
+    from core.hw.atecc_sim import Sim608
+    chip = ATECC(Sim608(seed=os.urandom(32)))
+    v = Vault(str(tmp_path / "signer"), chip_factory=lambda: (chip, {}))
+    v.create(PIN, WORDS, "main")
+    old = open(v.path, "rb").read()
+    v.bind_blank_chip(PIN, chip)
+    assert v.unlock(PIN).mnemonic == WORDS                 # it does open, with the chip
+    img = bytearray(secrets.token_bytes(3 << 20))
+    for n, blob in enumerate([open(v.path, "rb").read(), old]):
+        img[(n + 1) << 20:((n + 1) << 20) + len(blob)] = blob
+    p = tmp_path / "card.img"
+    p.write_bytes(bytes(img))
+    return str(p)
+
+
+def test_blank_chip_copy_needs_the_chip(mod, tmp_path, capsys):
+    code, out = run(mod, blank_chip_card(tmp_path), capsys)
+    assert "blank chip, PIN guard" in out and "does not open it" in out
+    assert "13 PIN" in out
+    assert code == 1 and "before the chip" in out          # the old PIN-only copy is still caught

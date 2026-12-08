@@ -101,6 +101,21 @@ def config_for(current: bytes) -> bytes:
     return bytes(c)
 
 
+def is_ours(config: bytes) -> bool:
+    """A config zone Insert Coin wrote and locked: the slot and key
+    settings, CountMatch and ChipOptions all as laid out here."""
+    if len(config) != 128 or config[87] == 0x55 or config[18] != COUNT_MATCH:
+        return False
+    if config[90:92] != CHIP_OPTIONS.to_bytes(2, "little"):
+        return False
+    for slot in range(16):
+        if config[20 + 2 * slot:22 + 2 * slot] != SLOT_CONFIG[slot].to_bytes(2, "little"):
+            return False
+        if config[96 + 2 * slot:98 + 2 * slot] != KEY_CONFIG[slot].to_bytes(2, "little"):
+            return False
+    return True
+
+
 def check(planned: bytes, current: bytes) -> list[str]:
     """Everything that must hold before a config zone may be written or
     locked. An empty list means it's safe."""

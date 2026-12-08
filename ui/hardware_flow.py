@@ -16,14 +16,14 @@ from .widgets import ConfirmScreen, MenuScreen, MessageScreen, Screen
 CHIP_LABELS = {  # state -> (label, color)
     "in_use": ("IN USE", "gold"), "missing": ("MISSING", "red"), "ready": ("READY", "green"),
     "blank": ("BLANK", "cyan"), "absent": ("NONE", "grey"), "unusable": ("ERROR", "red"),
-    "error": ("ERROR", "red"),
+    "error": ("ERROR", "red"), "guard": ("LOCKED", "grey"),
 }
 
 
 def chip_state(app) -> str:
     c = app.hw["chip"]
     if c.get("in_use"):
-        return "in_use" if c.get("state") == "ready" else "missing"
+        return "in_use" if c.get("state") in ("ready", "guard") else "missing"
     return c.get("state", "absent")
 
 
@@ -162,6 +162,9 @@ def chip_menu(app, m5: bool = True):
             "If it breaks or is lost, you",
             "restore from your seed words.",
             "Any duress PIN is cleared."], use))))
+    elif state == "in_use" and main.get("blank_chip"):
+        info.append("Your seed is locked to it.")
+        items += _guard_rows(app)
     elif state == "in_use":
         info.append("Your seed is bound to it.")
 
@@ -186,18 +189,91 @@ def chip_menu(app, m5: bool = True):
                     lambda app, r: app.push(MessageScreen(
                         "DRY RUN", r["lines"], border="cyan" if r["ok"] else "red")))
         items.append(("DRY RUN", dry_run, "READ ONLY", "grey"))
+        items.append(_setup_row(app))
         items.append(("ABOUT BLANK CHIPS", lambda app: app.push(MessageScreen("BLANK CHIP", [
-            "Setting a blank chip up is",
-            "permanent (its config locks",
-            "forever), so this mode is",
-            "finished and tested on a real",
-            "chip first. A Trust&GO chip",
-            "(M5Stack Unit ID) works now."]))))
+            "SET UP CHIP locks it for good",
+            "as your seed's PIN guard: a",
+            "copied SD card is useless",
+            "without it, and it allows 13",
+            "wrong PINs in a row, ever.",
+            "One chip, one seed: it can't",
+            "be set up again. Test with a",
+            "spare chip and a test wallet",
+            "first (docs/HARDWARE_TEST.md)."]))))
+    elif state == "guard":
+        if c.get("half") or main.get("setup_pending"):
+            info += ["Setup was cut short.", "Run it again, same PIN."]
+            items.append(_setup_row(app))
+        else:
+            info += ["Locked to another card's", "seed: it can't be used here."]
     elif state in ("unusable", "error"):
         info.append(str(c.get("error", ""))[:30])
     def rows():                                          # a row may be built fresh (its value)
         return [it() if callable(it) else it for it in items] or [("BACK", lambda app: app.pop())]
     app.push(MenuScreen("M5 SECURE CHIP" if m5 else "SECURE CHIP", rows, info=info))
+
+
+def _setup_row(app):
+    def go(app):
+        if not app.signer.status().get("has_seed"):
+            app.push(MessageScreen("SET UP CHIP", ["Create or restore a wallet",
+                                                   "first: the chip is set up",
+                                                   "for that seed."]))
+            return
+        app.prompt("setup_chip_prompt", lambda app, st: (app.refresh_hardware(), _reopen(app)))
+    return ("SET UP CHIP", go, "PERMANENT", "red")
+
+
+def _guard_rows(app) -> list:
+    """The seed is on a blank chip: its tries, the TEST CHIP steps, and
+    going back to the PIN alone."""
+    def tries(app):
+        def shown(app, r):
+            if r.get("ended"):
+                lines = ["The chip no longer answers", "this card."]
+            else:
+                lines = [f"Tries left: {r['left']}",
+                         f"Wrong since last right: {r['wrong']}", "",
+                         "Counted in the chip itself:", "copying the SD card back",
+                         "doesn't reset it. A right", "PIN sets it back to 13."]
+            app.push(MessageScreen("CHIP TRIES", lines, border="red" if not r["left"] else "light"))
+        app.job("READING CHIP...", app.signer.chip_tries, shown)
+
+    def stop(app):
+        app.push(ConfirmScreen("STOP USING IT?", [
+            "Your seed goes back to the",
+            "PIN alone. The chip is ended:",
+            "it can't be set up again."], lambda app: app.prompt(
+                "unbind_chip_prompt", lambda app, st: (app.refresh_hardware(), _reopen(app))),
+            danger=True))
+    return [("TRIES LEFT", tries), ("TEST CHIP", test_chip_menu),
+            ("STOP USING IT", stop, "", "red")]
+
+
+TEST_STEPS = [
+    "On a TEST chip, spare SD card",
+    "and test wallet only:",
+    "1 Lock, unlock, sign: works.",
+    "2 Wrong PIN x3: TRIES LEFT 10.",
+    "  Right PIN: back to 13.",
+    "3 Pull the chip: unlock says",
+    "  not connected, no try lost.",
+    "4 Copy the card (PC), 2 wrong",
+    "  PINs, put the copy back:",
+    "  TRIES LEFT still 11.",
+    "5 Change PIN, unlock with it.",
+    "6 TRY LIMIT TEST: ends chip.",
+    "7 WIPE from the unlock screen.",
+]
+
+
+def test_chip_menu(app):
+    app.push(MenuScreen("TEST CHIP", [
+        ("HOW TO TEST", lambda app: app.push(MessageScreen("TEST CHIP", TEST_STEPS))),
+        ("TRY LIMIT TEST", lambda app: app.prompt(
+            "use_up_chip_prompt", lambda app, r: (app.refresh_hardware(), app.lock(full=True))),
+         "ENDS CHIP", "red"),
+    ], info=["Checks on a sacrificial chip", "before trusting one."]))
 
 
 def finger_allowed(app) -> bool:

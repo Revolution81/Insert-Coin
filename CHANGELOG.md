@@ -2,6 +2,32 @@
 
 Newest first. Version numbers follow `core/version.py`; every release is signed (see `tools/release.py`).
 
+## 0.9.6: the blank chip in the wallet
+
+Not yet tried on a real chip: the next step is the sacrificial test on
+chip #1 (docs/HARDWARE_TEST.md, 10c).
+
+- **SET UP CHIP** (SETUP › DEVICE › HARDWARE › SECURE CHIP, on a blank
+  ATECC608B; PERMANENT): locks the chip as your seed's PIN guard and
+  re-encrypts the seed with a secret only the chip hands out, for the right
+  PIN. A copied SD card is then useless without the chip, and the chip
+  allows 13 wrong PINs in a row, ever: copying the card back doesn't reset
+  its count. Making a new wallet with a blank chip plugged in offers **SET
+  UP THE CHIP** first, so no copy that opens with the PIN alone is ever
+  written. A power cut during setup is safe: run it again with the same PIN.
+- **TRIES LEFT** (the chip's own count) and **TEST CHIP** (the steps, and a
+  TRY LIMIT TEST that uses the chip up, for test chips).
+- **CHIP USED UP**: when the chip refuses for good, the unlock screen says
+  so and offers WIPE (restore from your words).
+- WIPE, the 10th wrong PIN and STOP USING IT end the chip (no copy of the
+  card can use it again). Duress, wipe and game PINs aren't offered with
+  the blank chip yet.
+- PIN changes on the blank chip are crash-safe (the new file is written
+  before the chip changes).
+- **Card audit** (tools/card_audit.py) knows blank-chip seed files.
+- The desktop simulator's blank chip (CZ_SE=sim-blank) is now the full
+  ATECC608B simulator, so the whole setup runs on a PC.
+
 ## 0.9.5: the two editions, by name
 
 - **Savings Edition** (the wallet image) and **Spending Edition** (the app,

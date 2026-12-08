@@ -12,12 +12,13 @@ reversible, and each step is shown to work before the next starts.
 | 1 | Log the blank chip's revision and whole config zone (0.9.3) | Reads only | **Done** 2026-12-01 (below) |
 | 2 | Commands (Nonce, GenDig, CheckMac, MAC, Counter, DeriveKey, encrypted Read/Write, Lock) and a simulated chip that follows the same rules, cross-checked against Microchip's CryptoAuthLib and COLDCARD's ae.c | No | **Done**: host maths (core/hw/atecc_proto.py, matching CryptoAuthLib's C on 200 random cases); the simulated chip with its rules (core/hw/atecc_sim.py) |
 | 3 | The config layout as data, checked by tests: the slot plan below, the I2C address kept at 0xC0 (0x60), I2C kept on | No | **Done** (core/hw/atecc_layout.py; differs from COLDCARD Mk4's only in the address byte and slots 7 and 10) |
-| 4 | The PIN flows on the simulator: unlock, wrong PINs counting down, the limit reached, duress, brick, unplugging, a copied card | No | **Done except duress** (core/hw/blank_chip.py, tests/test_blank_chip.py). Not yet wired into the signer |
-| 5 | DRY RUN on the device: reads the real chip, shows what would be written, writes nothing | Reads only | |
-| 6 | Write the config zone to chip #1 and read it back byte for byte. Before the lock this can be rewritten | Writes, reversible | Owner present |
+| 4 | The PIN flows on the simulator: unlock, wrong PINs counting down, the limit reached, duress, brick, unplugging, a copied card | No | **Done except duress** (core/hw/blank_chip.py, tests/test_blank_chip.py) |
+| 5 | DRY RUN on the device: reads the real chip, shows what would be written, writes nothing | Reads only | **Done** 2026-12-07 on 0.9.5: the bootlog's config equals the simulator's, the plan matched byte for byte, no problems |
+| 5b | Wired into the wallet (0.9.6): the seed file's "bc" binding, SET UP CHIP, TRIES LEFT, TEST CHIP, a used-up chip, the card audit | No | **Done on the simulator** (tests/test_blank_chip_vault.py, tests/test_hardware.py) |
+| 6 | Write the config zone to chip #1 and read it back byte for byte. Before the lock this can be rewritten | Writes, reversible | Owner present: SET UP CHIP does 6 and 7 in one go |
 | 7 | Lock the config zone, write the slots, lock the data zone | **Permanent** | Owner present, chip #1 only |
-| 8 | Test on chip #1, brick included (it ends that chip: that's the test) | | |
-| 9 | Only then: SETUP › HARDWARE › SECURE CHIP › SET UP CHIP for real use | | |
+| 8 | Test on chip #1, brick included (it ends that chip: that's the test). The steps: docs/HARDWARE_TEST.md, "Blank chip #1" | | |
+| 9 | Only then: SET UP CHIP (or SET UP THE CHIP when making a wallet) for real use | | |
 
 ## Things the config must get right (it can't change after the lock)
 
@@ -61,13 +62,35 @@ checked on test chip #1 after its lock, before chip #2 is touched:
 2. ReqAuth gates using a key, not reading or writing a slot it guards.
 3. CheckMac authorization lasts until the chip sleeps.
 
-## Notes for wiring it into the signer
+## How the wallet uses it (0.9.6)
 
-- The PIN key sent to the chip's HMAC crosses the wires in clear (COLDCARD
-  does the same): derive it separately from the vault key (its own label),
-  so sniffing it gives nothing toward the seed.
-- A SECRET of all zeros means a setup cut short (power lost before the
-  secret was written): treat as not set up.
-- Duress on the chip (slots 7 and 10) is laid out but not built: until it
-  is, a blank-chip wallet has no duress PIN (like binding the M5 chip,
-  which clears it).
+- **The seed file** (core/vault.py) gets a `bc` entry: the chip's serial
+  tag and the pairing secret. It's part of the authenticated header, so it
+  can't be swapped. The keys:
+  - `argon = Argon2id(PIN, salt)` as before;
+  - `pin_key = HMAC(argon, "insert-coin-chip-pin-v1")` goes to the chip
+    (it crosses the wires in clear, as COLDCARD's does);
+  - the chip returns its SECRET, read encrypted, only for the right PIN;
+  - `vault key = HMAC(SECRET, "insert-coin-chip-vault-v1" + argon)`.
+  So the card alone (a copy) has no key, a sniffed `pin_key` gives nothing
+  toward the vault key but a slow offline PIN search, and every guess on
+  the device costs a chip try.
+- **Two counts.** The card's (10, as before; wipes the seed and ends the
+  chip when used up) and the chip's (13 in a row, ever). The PIN screen
+  shows the lower. Copying the card back resets only the card's.
+- **Power cuts.** The pairing secret and the salt go to
+  `chip-pairing.pending` on the card before anything is locked; running
+  SET UP CHIP again with the same PIN carries on from where it stopped
+  (config locked, data locked, PIN set). A PIN change writes
+  `seed.vault.new` first, then changes the chip, then swaps the files; at
+  unlock, whichever file the chip's PIN opens wins.
+- **Ending the chip** (blank_chip.brick: its pairing secret is rolled away)
+  happens on WIPE, on the card's 10th wrong PIN and on STOP USING IT: no
+  copy of the card can use the chip after that, and the chip can't be set
+  up again (one chip, one seed).
+- **Not yet**: duress, wipe and game PINs (each guess at one would cost a
+  chip try; duress gets the chip's own slots 7 and 10 later), and moving
+  to a new chip without the words.
+- **A used-up chip**: the unlock screen says CHIP USED UP and offers WIPE
+  without a PIN (none can be proven); it's refused while the chip still
+  has tries.

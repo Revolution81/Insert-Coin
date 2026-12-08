@@ -27,6 +27,15 @@ The failed-try counter is bumped *before* each attempt and reset only after
 a success, so cutting power mid-attempt doesn't give a free guess. When it
 hits the limit the vault is wiped.
 
+Blank chip ("bc"): with an ATECC608B set up by Insert Coin
+(core/hw/blank_chip.py) the vault key also needs a 32-byte SECRET that the
+chip hands out only for the right PIN, and the chip itself counts wrong PINs
+(13 in a row and it refuses for good). The chip sees
+pin_key = HMAC(Argon2 key, "insert-coin-chip-pin-v1"), never the Argon2 key
+the vault key comes from. A copied card is then useless without the chip,
+and the chip's count can't be reset by copying the card back. Duress, wipe
+and game PINs aren't offered with it yet (each would cost a chip try).
+
 Honest limits: the counter only stops guessing on the device. Someone who
 copies the microSD card can try PINs offline against the file, slowed only
 by Argon2. Use a long PIN or an unstored BIP39 passphrase for real
@@ -136,13 +145,45 @@ class ChipMissing(VaultError):
     pass
 
 
+class ChipUsedUp(VaultError):
+    """The blank chip reached its try limit (or was ended): the seed on this
+    card can't be opened again. Restore from the seed words."""
+
+
+BC_PIN_LABEL = b"insert-coin-chip-pin-v1"
+BC_KEY_LABEL = b"insert-coin-chip-vault-v1"
+
+
+def _hmac(key: bytes, msg: bytes) -> bytes:
+    import hashlib
+    import hmac
+    return hmac.new(key, msg, hashlib.sha256).digest()
+
+
+def _argon(pin: str, kdf: dict) -> bytes:
+    return hash_secret_raw(pin.encode(), _unb64(kdf["salt"]), time_cost=kdf["t"],
+                           memory_cost=kdf["m"], parallelism=kdf["p"], hash_len=32,
+                           type=Type.ID)
+
+
+class _ChipSaid(Exception):
+    """Inside unlock: the blank chip refused the PIN, with tries left."""
+    def __init__(self, left: int):
+        self.left = left
+
+
 class Vault:
-    def __init__(self, directory: str, chip_factory=None):
-        """chip_factory() -> (ATECC or None, status) for secure-chip binding."""
+    def __init__(self, directory: str, chip_factory=None, chip_finder=None):
+        """chip_factory() -> (ATECC or None, status) for secure-chip binding.
+        chip_finder(tag) -> the connected chip with that serial tag, or None
+        (core.hw.atecc.find_chip); without one, chip_factory's chip is used."""
         self.dir = directory
         self.path = os.path.join(directory, "seed.vault")
+        self.new_path = self.path + ".new"         # a PIN change in progress (blank chip)
+        self.pending_path = os.path.join(directory, "chip-pairing.pending")
         self.tries_path = os.path.join(directory, "tries.json")
         self.chip_factory = chip_factory
+        self.chip_finder = chip_finder
 
     # ------------------------------------------------------------ state
     def exists(self) -> bool:
@@ -158,7 +199,13 @@ class Vault:
         return {"network": raw["network"], "max_tries": raw["max_tries"],
                 "tries_left": raw["max_tries"] - self._tries(),
                 "passphrase_stored": raw["pp_stored"],
-                "secure_chip": bool(raw.get("se"))}
+                "secure_chip": bool(raw.get("se") or raw.get("bc")),
+                "blank_chip": bool(raw.get("bc"))}
+
+    def chip_tag(self) -> str | None:
+        """The serial tag of the chip the seed needs, if any."""
+        raw = self._read()
+        return (raw.get("bc") or raw.get("se") or {}).get("serial")
 
     def _tries(self) -> int:
         try:
@@ -172,10 +219,9 @@ class Vault:
 
     # ------------------------------------------------------------ crypto
     def _key(self, pin: str, body: dict) -> bytes:
-        k = body["kdf"]
-        secret = hash_secret_raw(pin.encode(), _unb64(k["salt"]), time_cost=k["t"],
-                                 memory_cost=k["m"], parallelism=k["p"], hash_len=32,
-                                 type=Type.ID)
+        secret = _argon(pin, body["kdf"])
+        if body.get("bc"):
+            return self._bc_key(secret, body["bc"])
         se = body.get("se")
         if not se:
             return secret
@@ -184,6 +230,55 @@ class Vault:
         from .hw.atecc import mix, pin_point
         chip = self._chip(se)
         return mix(secret, chip.ecdh(se["slot"], pin_point(secret)))
+
+    # ------------------------------------------------------- blank chip
+    def _find(self, tag: str):
+        if self.chip_finder is not None:
+            chip = self.chip_finder(tag)
+        else:
+            import hashlib
+            chip = self.chip_factory()[0] if self.chip_factory else None
+            if chip is not None and hashlib.sha256(chip.serial()).hexdigest()[:16] != tag:
+                chip = None
+        return chip
+
+    def _bc(self, bc: dict):
+        """The BlankChip for this card's chip, or ChipMissing."""
+        from .hw import blank_chip
+        chip = self._find(bc["serial"])
+        if chip is None:
+            raise ChipMissing("the secure chip isn't connected")
+        return blank_chip.BlankChip(chip, _unb64(bc["pairing"]))
+
+    def _bc_key(self, argon: bytes, bc: dict) -> bytes:
+        """Ask the chip for its SECRET with this PIN; a refusal costs a chip
+        try and comes back as _ChipSaid (or ChipUsedUp)."""
+        from .hw import blank_chip
+        try:
+            secret = self._bc(bc).unlock(_hmac(argon, BC_PIN_LABEL))
+        except blank_chip.WrongPin as e:
+            raise _ChipSaid(e.left)
+        except blank_chip.ChipUsedUp:
+            raise ChipUsedUp("the chip's try limit is reached: restore from your words")
+        except blank_chip.NotThisChip:
+            raise ChipUsedUp("the chip no longer answers this card: restore from your words")
+        return _hmac(secret, BC_KEY_LABEL + argon)
+
+    def _no_extra_pins(self, what: str) -> None:
+        if self.exists() and self._read().get("bc"):
+            raise VaultError(f"{what} isn't available with the blank secure chip yet")
+
+    def chip_tries(self) -> tuple[int, int]:
+        """(wrong PINs on the chip since the last right one, chip tries left).
+        Costs no try, needs no PIN (only the pairing secret on this card)."""
+        from .hw import blank_chip
+        bc = self._read().get("bc")
+        if not bc:
+            raise VaultError("the seed isn't on a blank chip")
+        try:
+            return self._bc(bc).tries()
+        except blank_chip.NotThisChip:
+            raise ChipUsedUp("the chip no longer answers this card")
 
     def _chip(self, se: dict):
         import hashlib
@@ -200,6 +295,8 @@ class Vault:
         head["salt"] = body["kdf"]["salt"]
         if body.get("se"):
             head["se"] = body["se"]
+        if body.get("bc"):
+            head["bc"] = body["bc"]
         head["slot"] = slot
         return json.dumps(head, sort_keys=True).encode()
 
@@ -255,9 +352,11 @@ class Vault:
 
     # ----------------------------------------------------------- create
     def create(self, pin: str, mnemonic: str, network: str, passphrase: str | None = None,
-               max_tries: int = DEFAULT_MAX_TRIES, chip_slot: int | None = None) -> None:
+               max_tries: int = DEFAULT_MAX_TRIES, chip_slot: int | None = None,
+               blank_chip=None) -> None:
         """chip_slot: lock the seed to the secure chip from the start (its
-        key slot), so no copy that opens with the PIN alone ever exists."""
+        key slot), so no copy that opens with the PIN alone ever exists.
+        blank_chip: the same with a blank ATECC608, set up now (PERMANENT)."""
         if len(pin) < 4:
             raise VaultError("PIN must be at least 4 characters")
         os.makedirs(self.dir, mode=0o700, exist_ok=True)
@@ -276,10 +375,16 @@ class Vault:
             body["se"] = {"slot": chip_slot,
                           "serial": hashlib.sha256(chip.serial()).hexdigest()[:16]}
         slot = secrets.randbelow(2)                   # real seed's slot is random
-        key = self._key(pin, body)
+        if blank_chip is not None:
+            body["kdf"], body["bc"], secret, argon = self._bc_setup(pin, blank_chip)
+            key = _hmac(secret, BC_KEY_LABEL + argon)
+        else:
+            key = self._key(pin, body)
         body["slots"][slot] = self._seal(key, body, slot,
                                          {"m": mnemonic, "pp": passphrase, "kind": "real"})
         _atomic_write(self.path, json.dumps(body).encode())
+        if blank_chip is not None:
+            os.remove(self.pending_path)
         self._set_tries(0)
 
     # ----------------------------------------------------------- unlock
@@ -291,17 +396,27 @@ class Vault:
         body = self._read()
         if body.get("se"):
             self._chip(body["se"])             # missing chip isn't a wrong PIN
+        if body.get("bc"):
+            self._bc(body["bc"])
         failed = self._tries()
         if failed >= body["max_tries"]:
             self.wipe()
             raise Wiped("too many wrong PINs; seed erased")
         self._set_tries(failed + 1)            # count first, see module doc
-        key = self._key(pin, body)
-        hit = self._try_key(key, body)
-        if hit is None and self._is_wipe(key, body):
+        chip_left = None
+        try:
+            key = self._key(pin, body)
+        except _ChipSaid as e:                 # the blank chip said no (and counted it)
+            key, chip_left = None, e.left
+        hit = self._try_key(key, body) if key else None
+        if hit is None and key and body.get("bc") and os.path.exists(self.new_path):
+            hit = self._finish_change(key)     # a PIN change cut short: the new file
+            if hit is not None:
+                body = self._read()
+        if hit is None and key and self._is_wipe(key, body):
             self.wipe()
             raise WipePinUsed("wiped")
-        game = self._game_mode(key, body) if hit is None else None
+        game = self._game_mode(key, body) if hit is None and key else None
         if game and login:
             if game == "game+wipe":
                 self.wipe()
@@ -313,8 +428,12 @@ class Vault:
             if left <= 0:
                 self.wipe()
                 raise Wiped("too many wrong PINs; seed erased")
+            if chip_left is not None:
+                left = min(left, chip_left)
             raise WrongPin(left)
         self._set_tries(0)
+        if body.get("bc") and os.path.exists(self.new_path):
+            os.remove(self.new_path)           # a change that never reached the chip
         payload, slot = hit
         if payload.get("kind") == "decoy" and payload.get("erase_real"):
             # Duress with erase: destroy the real seed, quietly.
@@ -324,6 +443,19 @@ class Vault:
             _atomic_write(self.path, json.dumps(body).encode())
         return Unlocked(payload, slot)
 
+    def _finish_change(self, key: bytes):
+        """The chip has the new PIN but the card still the old file: the new
+        one (written first) opens, so it becomes the seed file."""
+        try:
+            with open(self.new_path) as f:
+                new = json.load(f)
+        except (OSError, ValueError):
+            return None
+        hit = self._try_key(key, new)
+        if hit is not None:
+            os.replace(self.new_path, self.path)
+        return hit
+
     def check_pin(self, pin: str) -> Unlocked:
         """Like unlock (counts tries); used to confirm sensitive actions."""
         return self.unlock(pin)
@@ -331,6 +463,7 @@ class Vault:
     # ------------------------------------------------------------ duress
     def set_duress(self, pin: str, duress_pin: str, decoy_mnemonic: str,
                    erase_real: bool = False) -> None:
+        self._no_extra_pins("a duress PIN")
         if duress_pin == pin or len(duress_pin) < 4:
             raise VaultError("duress PIN must differ from your PIN (4+ characters)")
         u = self.unlock(pin)
@@ -380,6 +513,7 @@ class Vault:
     # ---------------------------------------------------------- wipe PIN
     def set_wipe_pin(self, pin: str, wipe_pin: str) -> None:
         """A PIN that erases everything when entered at unlock."""
+        self._no_extra_pins("a wipe PIN")
         if len(wipe_pin) < 4 or wipe_pin == pin:
             raise VaultError("wipe PIN must differ from your PIN (4+ characters)")
         u = self.unlock(pin)
@@ -400,6 +534,8 @@ class Vault:
         """Whether a PIN opens a slot or is the wipe or game PIN. Doesn't count
         a try (only the signer calls it, for a PIN you're choosing, after your PIN)."""
         body = self._read()
+        if body.get("bc"):
+            return False       # no other PINs exist, and asking the chip would cost a try
         key = self._key(candidate, body)
         return (self._try_key(key, body) is not None or self._is_wipe(key, body)
                 or bool(self._game_mode(key, body)))
@@ -408,6 +544,7 @@ class Vault:
     def set_game_pin(self, pin: str, game_pin: str, mode: str) -> None:
         """A PIN that opens the arcade game instead of the wallet; in
         game+wipe mode it erases the vault first."""
+        self._no_extra_pins("a game PIN")
         if mode not in GAME_MODES:
             raise VaultError("unknown game PIN mode")
         if len(game_pin) < 4 or game_pin == pin:
@@ -432,6 +569,9 @@ class Vault:
             raise VaultError("PIN must be at least 4 characters")
         u = self.unlock(old_pin)
         body = self._read()
+        if body.get("bc"):
+            self._bc_change_pin(old_pin, new_pin, body, u)
+            return
         key = self._key(new_pin, body)
         if self._open(key, body, 1 - u.slot) is not None or self._is_wipe(key, body) \
                 or self._game_mode(key, body):
@@ -447,12 +587,131 @@ class Vault:
         body["slots"][u.slot] = self._seal(key, body, u.slot, payload)
         _atomic_write(self.path, json.dumps(body).encode())
 
+    def _bc_change_pin(self, old_pin: str, new_pin: str, body: dict, u: Unlocked) -> None:
+        """Crash-safe in three steps: the new file goes next to the old one,
+        then the chip takes the new PIN, then the new file replaces the old.
+        Cut off anywhere, one of the two PINs still opens (unlock picks the
+        file that matches the chip)."""
+        if u.decoy:
+            return
+        from .hw import blank_chip
+        old_argon = _argon(old_pin, body["kdf"])
+        new_argon = _argon(new_pin, body["kdf"])
+        bc = self._bc(body["bc"])
+        secret = bc.unlock(_hmac(old_argon, BC_PIN_LABEL))
+        new = dict(body)
+        new["slots"] = list(body["slots"])
+        new["slots"][u.slot] = self._seal(_hmac(secret, BC_KEY_LABEL + new_argon), new, u.slot,
+                                          {"m": u.mnemonic, "pp": u.passphrase, "kind": "real"})
+        _atomic_write(self.new_path, json.dumps(new).encode())
+        try:
+            bc.change_pin(_hmac(old_argon, BC_PIN_LABEL), _hmac(new_argon, BC_PIN_LABEL), secret)
+        except blank_chip.WrongPin:
+            os.remove(self.new_path)
+            raise VaultError("the chip didn't take the new PIN; your old PIN still works")
+        os.replace(self.new_path, self.path)
+
+    # ------------------------------------------------------- blank chip
+    def bind_blank_chip(self, pin: str, chip) -> None:
+        """PERMANENT for the chip: lock a blank ATECC608B as this seed's PIN
+        guard and re-encrypt the seed with its SECRET. The pairing secret is
+        saved to the card before anything is locked, so a power cut at any
+        point is picked up by running this again with the same PIN."""
+        u = self.unlock(pin)
+        if u.decoy:
+            return                                     # pretend; never touch the real seed
+        body = self._read()
+        if body.get("se") or body.get("bc"):
+            raise VaultError("the seed already uses a secure chip: stop using that one first")
+        kdf, bc, secret, argon = self._bc_setup(pin, chip)
+        body["kdf"] = kdf
+        body["bc"] = bc
+        body["slots"] = [_random_slot(), _random_slot()]
+        body["w"] = _b64(secrets.token_bytes(32))       # no wipe, game or duress PIN with it
+        body["g"] = _b64(secrets.token_bytes(32))
+        body["slots"][u.slot] = self._seal(_hmac(secret, BC_KEY_LABEL + argon), body, u.slot, {
+            "m": u.mnemonic, "pp": u.passphrase, "kind": "real"})
+        _atomic_write(self.path, json.dumps(body).encode())
+        os.remove(self.pending_path)
+
+    def _bc_setup(self, pin: str, chip):
+        """Set the chip up (or carry on after a cut). The pairing secret and
+        the salt are saved to the card first: they're what a second run
+        needs to pick up where the first stopped.
+        Returns (kdf, bc, SECRET, Argon2 key)."""
+        import hashlib
+        from .hw import blank_chip
+        os.makedirs(self.dir, mode=0o700, exist_ok=True)
+        tag = hashlib.sha256(chip.serial()).hexdigest()[:16]
+        pending = None
+        try:
+            with open(self.pending_path) as f:
+                pending = json.load(f)
+        except (OSError, ValueError):
+            pass
+        if not pending or pending.get("serial") != tag:
+            pending = {"serial": tag, "pairing": _b64(secrets.token_bytes(32)),
+                       "salt": _b64(secrets.token_bytes(16))}
+            _atomic_write(self.pending_path, json.dumps(pending).encode())
+        kdf = {"alg": "argon2id", "t": ARGON_T, "m": ARGON_M, "p": ARGON_P,
+               "salt": pending["salt"]}
+        argon = _argon(pin, kdf)
+        try:
+            _, secret = blank_chip.set_up(chip, _hmac(argon, BC_PIN_LABEL),
+                                          _unb64(pending["pairing"]))
+        except blank_chip.WrongPin:
+            raise VaultError("the chip already has a PIN from a setup cut short: "
+                             "use the PIN you chose then")
+        return kdf, {"serial": tag, "pairing": pending["pairing"]}, secret, argon
+
+    def end_chip(self) -> bool:
+        """Roll the chip's pairing secret away (blank_chip.brick): neither
+        this card nor any copy of it can use the chip again. Best effort:
+        False if the chip isn't there or didn't take it."""
+        try:
+            bc = self._read().get("bc")
+        except (OSError, ValueError):
+            return False
+        if not bc:
+            return False
+        try:
+            self._bc(bc).brick()
+            return True
+        except Exception:  # noqa: BLE001 - unplugged, already ended: nothing more to do
+            return False
+
+    def use_up_chip(self, pin: str) -> int:
+        """TEST CHIP: prove the try limit. Checks the PIN, then sends wrong
+        PINs to the chip until it refuses for good; returns how many it took.
+        The seed on this card can't be opened afterwards."""
+        from .hw import blank_chip
+        u = self.unlock(pin)
+        body = self._read()
+        if not body.get("bc") or u.decoy:
+            raise VaultError("the seed isn't on a blank chip")
+        bc = self._bc(body["bc"])
+        n = 0
+        while n < 64:
+            n += 1
+            try:
+                bc.unlock(secrets.token_bytes(32))
+            except blank_chip.WrongPin:
+                continue
+            except blank_chip.ChipUsedUp:
+                break
+        try:
+            bc.unlock(_hmac(_argon(pin, body["kdf"]), BC_PIN_LABEL))
+        except blank_chip.ChipUsedUp:
+            return n
+        raise VaultError(f"the chip still took the right PIN after {n} wrong ones")
+
     # ------------------------------------------------------- secure chip
     def bind_chip(self, pin: str, slot: int) -> None:
         """Re-encrypt the seed so it needs the chip from now on. The other
         slot (duress decoy) can't be re-wrapped without its PIN, so it's
         cleared: set the duress PIN again afterwards."""
         import hashlib
+        self._no_extra_pins("the M5 chip")
         u = self.unlock(pin)
         if u.decoy:
             return                                     # pretend; never touch the real seed
@@ -469,10 +728,16 @@ class Vault:
         _atomic_write(self.path, json.dumps(body).encode())
 
     def unbind_chip(self, pin: str) -> None:
+        """Back to the PIN alone. A blank chip is ended afterwards (nothing
+        could use it again anyway: its pairing secret leaves the card)."""
         u = self.unlock(pin)
         if u.decoy:
             return
         body = self._read()
+        chip = self._bc(body["bc"]) if body.get("bc") else None
+        if chip is not None:
+            body.pop("bc")
+            body["kdf"] = dict(body["kdf"], salt=_b64(secrets.token_bytes(16)))
         body.pop("se", None)
         body["slots"] = [_random_slot(), _random_slot()]
         body["w"] = _b64(secrets.token_bytes(32))
@@ -480,12 +745,20 @@ class Vault:
         body["slots"][u.slot] = self._seal(self._key(pin, body), body, u.slot, {
             "m": u.mnemonic, "pp": u.passphrase, "kind": "real"})
         _atomic_write(self.path, json.dumps(body).encode())
+        if chip is not None:                   # only once the seed no longer needs it
+            try:
+                chip.brick()
+            except Exception:  # noqa: BLE001 - unplugged: its pairing is gone from the card anyway
+                pass
 
     # -------------------------------------------------------------- wipe
     def wipe(self) -> None:
         """Overwrite then delete. (SD cards remap blocks, so overwriting is
-        best effort; the file is useless without the PIN anyway.)"""
-        for p in (self.path, self.tries_path):
+        best effort; the file is useless without the PIN anyway.) A blank
+        chip is ended first, so no copy of the card can use it either."""
+        if self.exists():
+            self.end_chip()
+        for p in (self.path, self.new_path, self.pending_path, self.tries_path):
             if os.path.exists(p):
                 size = os.path.getsize(p)
                 with open(p, "r+b") as f:

@@ -124,6 +124,12 @@ class BlankChip:
             match = int.from_bytes(self._read_clear(L.MATCH_COUNT)[0:4], "little") & ~31
         return max(0, count - last_good), max(0, match - count)
 
+    def has_pin(self) -> bool:
+        """Whether a PIN is set (slot 3 no longer zeros). Costs no try."""
+        with self.chip.session():
+            self._pair_unlock()
+            return not self._slot_holds(L.MAIN_PIN, ZEROS)
+
     # ------------------------------------------------------------- unlock
     def unlock(self, pin_key: bytes) -> bytes:
         """The SECRET, for the right PIN. A wrong one costs a try (WrongPin
@@ -290,14 +296,28 @@ def lock_data(chip: ATECC) -> None:
 def set_up(chip: ATECC, pin_key: bytes, pairing: bytes | None = None) -> tuple[bytes, bytes]:
     """Steps 6 and 7 in one go (with the owner's yes before calling it):
     returns (pairing secret, SECRET). The signer keeps the pairing secret
-    on the card; the SECRET goes into the vault key."""
-    pairing = pairing or os.urandom(32)
-    current, planned, problems = plan(chip)
-    if problems:
-        raise ChipError("; ".join(problems))
-    write_config(chip, planned)
-    lock_config(chip, planned)
-    write_slots(chip, pairing)
-    lock_data(chip)
-    secret = BlankChip(chip, pairing).change_pin(None, pin_key)
-    return pairing, secret
+    on the card; the SECRET goes into the vault key.
+
+    Picks up where an earlier run stopped (power cut, unplugged): pass the
+    same pairing secret (and the same pin_key) and every step already done
+    is skipped. Without a pairing secret only a blank chip is accepted."""
+    chip.forget_config()
+    cfg = chip.config()
+    if cfg[87] == 0x55 or pairing is None:            # config unlocked: a blank chip
+        current, planned, problems = plan(chip)
+        if problems:
+            raise ChipError("; ".join(problems))
+        pairing = pairing or os.urandom(32)
+        write_config(chip, planned)
+        lock_config(chip, planned)
+        chip.forget_config()
+        cfg = chip.config()
+    if not L.is_ours(cfg):
+        raise ChipError("this chip was locked by something else")
+    if cfg[86] == 0x55:                               # data zone still open
+        write_slots(chip, pairing)
+        lock_data(chip)
+    bc = BlankChip(chip, pairing)
+    if bc.has_pin():                                  # set before the stop: just read it
+        return pairing, bc.unlock(pin_key)
+    return pairing, bc.change_pin(None, pin_key)

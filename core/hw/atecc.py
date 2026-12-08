@@ -447,11 +447,38 @@ def chip_entropy() -> bytes:
 _SIMS: dict = {}
 
 
-def _sim_singleton(blank: bool) -> SimulatedChip:
+def _sim_singleton(blank: bool):
+    """CZ_SE=sim: a Trust&GO. CZ_SE=sim-blank: a full ATECC608B simulator
+    (atecc_sim.Sim608) from the real chip's factory config, so the blank
+    chip setup and PIN guard run end to end on the desktop and in tests."""
     key = "blank" if blank else "tng"
     if key not in _SIMS:
-        _SIMS[key] = SimulatedChip(blank=blank, seed=hashlib.sha256(key.encode()).digest())
+        seed = hashlib.sha256(key.encode()).digest()
+        if blank:
+            from .atecc_sim import Sim608
+            _SIMS[key] = Sim608(seed=seed)
+        else:
+            _SIMS[key] = SimulatedChip(seed=seed)
     return _SIMS[key]
+
+
+def serial_tag(chip: ATECC) -> str:
+    """What the seed file keeps to recognise its chip (not the serial itself)."""
+    return hashlib.sha256(chip.serial()).hexdigest()[:16]
+
+
+def find_chip(tag: str) -> ATECC | None:
+    """The connected chip whose serial_tag is `tag`, wherever it sits."""
+    if os.environ.get("CZ_SE") in ("sim", "sim-blank", "none"):
+        chip = open_chip()[0]
+        return chip if chip is not None and serial_tag(chip) == tag else None
+    for chip, st in scan_chips():
+        try:
+            if serial_tag(chip) == tag:
+                return chip
+        except (OSError, ChipError):
+            continue
+    return None
 
 
 _LOGGED: dict = {}
@@ -486,6 +513,11 @@ def describe(chip: ATECC, addr: int) -> dict:
         _log_blank(chip, addr)
         return {"state": "blank", "address": addr, "serial": serial,
                 "kind": "Blank ATECC608"}
+    from . import atecc_layout as L
+    if L.is_ours(chip.config()):
+        # set up by Insert Coin as a PIN guard (core/hw/blank_chip.py)
+        return {"state": "guard", "address": addr, "serial": serial,
+                "kind": "Insert Coin chip", "half": chip.config()[86] == 0x55}
     slot = chip.ecdh_slot()
     if slot is None:
         return {"state": "unusable", "address": addr, "serial": serial,

@@ -85,8 +85,16 @@ def aad(body: dict, slot: int) -> bytes:
     head["salt"] = body["kdf"]["salt"]
     if body.get("se"):
         head["se"] = body["se"]
+    if body.get("bc"):
+        head["bc"] = body["bc"]
     head["slot"] = slot
     return json.dumps(head, sort_keys=True).encode()
+
+
+def chip_of(body: dict) -> dict | None:
+    """The chip a copy is locked to: "se" (M5 / Trust&GO) or "bc" (a blank
+    ATECC608 set up by Insert Coin)."""
+    return body.get("bc") or body.get("se") or None
 
 
 def pin_only_key(pin: str, body: dict) -> bytes:
@@ -241,12 +249,13 @@ def main() -> int:
         for n, v in enumerate(vaults, 1):
             body = v["body"]
             network = network or body.get("network", "")
-            chip = bool(body.get("se"))
+            chip = bool(chip_of(body))
             any_chip |= chip
             where = ", ".join(f"{o / 1e6:.1f} MB" for o in v["offsets"][:4])
             print(f"\n  copy {n} at {where}{' ...' if len(v['offsets']) > 4 else ''}")
+            kind = "blank chip, PIN guard" if body.get("bc") else "M5 chip"
             print(f"    locked to a secure chip: {'YES' if chip else 'no'}"
-                  + (f" (chip id {body['se'].get('serial', '?')})" if chip else ""))
+                  + (f" ({kind}, chip id {chip_of(body).get('serial', '?')})" if chip else ""))
             t1 = time.time()
             hit = try_open(pin_only_key(pin, body), body)
             print(f"    PIN alone, as a thief would try it ({time.time() - t1:.1f} s per guess here): "
@@ -260,8 +269,12 @@ def main() -> int:
                 opened_words = opened_words or " ".join(ws)
                 if chip:
                     problems.append(f"copy {n} is marked chip-locked but opens with the PIN alone")
-        chip_copies = [v for v in vaults if v["body"].get("se")]
-        plain_copies = [i + 1 for i, v in enumerate(vaults) if not v["body"].get("se")]
+        chip_copies = [v for v in vaults if chip_of(v["body"])]
+        plain_copies = [i + 1 for i, v in enumerate(vaults) if not chip_of(v["body"])]
+        if any(v["body"].get("bc") for v in vaults):
+            print("\n  Blank chip: even a thief holding this card AND the chip gets 13 PIN")
+            print("  guesses in a row, ever: the chip counts them, and copying the card back")
+            print("  doesn't reset its count.")
         if chip_copies and plain_copies:
             opens = [n for n in plain_copies
                      if try_open(pin_only_key(pin, vaults[n - 1]["body"]), vaults[n - 1]["body"])]

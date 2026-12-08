@@ -819,10 +819,24 @@ class App:
                                               "Restore from your words."], border="red"))
         elif kind == "Locked":
             self.lock(full=True)
+        elif kind == "ChipUsedUp":
+            self.chip_used_up()
         elif on_error:
             on_error(self, err)
         else:
             self.push(MessageScreen("OOPS", [str(err)[:120]], border="red"))
+
+    def chip_used_up(self):
+        """The seed's blank chip can't open it any more (its 13 tries are
+        used up, or it was ended): only the seed words bring it back."""
+        def wipe(app):
+            app.prompt("wipe_used_up_prompt", lambda app, _: app.factory_reset())
+        self.push(ConfirmScreen("CHIP USED UP", [
+            "The secure chip refuses to",
+            "open this seed again (its",
+            "try limit was reached).",
+            "Wipe, then restore from your",
+            "seed words."], wipe, danger=True, yes="WIPE", no="LATER"))
 
     @property
     def visible(self) -> Screen:

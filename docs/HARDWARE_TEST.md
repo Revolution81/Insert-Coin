@@ -236,7 +236,44 @@ searches the whole card for the words, keys and addresses in plain text.
 - [ ] Nothing found in plain text in every case.
 - [ ] **Copied-card PIN guessing** (the limit the M5 chip can't fix): copy
       the card, 3 wrong PINs, put the copy back: the count is back to 0.
-      The blank chip keeps its own count: see the TEST CHIP plan.
+      The blank chip keeps its own count: see 10c.
+
+## 10c. Blank chip #1: the sacrificial test (0.9.6)
+
+Chip #1 is used up by this test, on purpose. Use a **spare SD card** with
+the full image and a **test wallet** (made-up words, no funds). The chip
+on the breadboard: SDA pin 3, SCL pin 1, 3.3 V, GND (as for the DRY RUN).
+SETUP › DEVICE › HARDWARE › SECURE CHIP has the rows; TEST CHIP › HOW TO
+TEST lists the same steps on the device. Save `insert-coin-bootlog.txt`
+after each step if something looks wrong.
+
+- [ ] **DRY RUN** again on 0.9.6: same 64 bytes, no problems.
+- [ ] **SET UP CHIP** (PERMANENT, then the PIN): CHIP SET UP. HARDWARE now
+      shows the chip gold (in use). TRIES LEFT: 13, wrong since last 0.
+- [ ] **Everyday:** lock, unlock, sign a send (signet), lock again. Each
+      unlock takes how long? ____ s
+- [ ] **Wrong PINs:** 3 wrong at unlock: the hearts go down; TRIES LEFT says
+      10 (the chip) and the card's count says 7. Right PIN: both back up.
+- [ ] **Unplugged:** pull the chip, unlock: "Secure chip not connected", no
+      try used (TRIES LEFT the same after plugging it back).
+- [ ] **Copied card:** image the card on the PC (Win32 Disk Imager Read).
+      On the device, 2 wrong PINs. Write the image back, boot: TRIES LEFT
+      still says 11 (the chip counted them; the card's count is back).
+      Right PIN: back to 13.
+- [ ] **Card audit** on that image: "blank chip, PIN guard", "does not open
+      it" for the current copy. (The copy from before SET UP CHIP is still
+      in free space and opens with the PIN: expected when binding later.
+      A wallet made with SET UP THE CHIP at creation never writes one.)
+- [ ] **Change PIN:** the new one unlocks, the old one doesn't.
+- [ ] **TRY LIMIT TEST** (TEST CHIP; ENDS THE CHIP): TEST PASSED, "after 13
+      wrong PINs". The right PIN at unlock then says CHIP USED UP.
+- [ ] **WIPE** from CHIP USED UP: the device starts like new. HARDWARE shows
+      the chip as LOCKED (it can't be set up again).
+- [ ] The bootlog shows no chip errors along the way.
+
+Chip #2 onwards: a wallet made with **SET UP THE CHIP** at creation (setup
+asks when a blank chip is plugged in), then the card audit: every copy
+"does not open it", PASS.
 
 ## 11. Leave it running
 

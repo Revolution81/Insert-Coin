@@ -29,7 +29,7 @@ from .vault import _atomic_write
 
 SAFE = {"status", "public_info", "account_info", "account_rules", "backup_tag", "make_backup",
         "lock", "describe", "list_multisig",
-        "check_multisig", "remove_multisig", "chip_status", "chip_dry_run", "touch", "shorten_auto_lock",
+        "check_multisig", "remove_multisig", "chip_status", "chip_dry_run", "chip_tries", "touch", "shorten_auto_lock",
         "policy_info", "set_screen_sleep", "main_seed", "cosign_status", "sign_payjoin", "payjoin_params",
         "nfc_unit_xfer", "nfc_unit_close"}
 
@@ -37,6 +37,7 @@ PROMPTS = {"unlock_prompt", "create_prompt", "restore_prompt", "import_prompt",
            "shares_prompt", "sign_prompt", "words_prompt", "seedqr_prompt", "split_prompt",
            "cap_prompt", "change_pin_prompt", "wipe_prompt", "duress_prompt",
            "bind_chip_prompt", "unbind_chip_prompt", "quick_unlock_prompt",
+           "setup_chip_prompt", "use_up_chip_prompt", "wipe_used_up_prompt",
            "register_prompt", "address_prompt", "message_prompt",
            "child_seed_prompt", "account_rule_prompt", "restore_backup_prompt", "xprv_prompt", "notes_prompt",
            "seed_xor_prompt", "temp_seed_prompt", "kt_receive_prompt", "kt_send_prompt",
@@ -172,6 +173,15 @@ class TrustedSigner:
 
     def unbind_chip_prompt(self):
         return self._ask("unbind_chip")
+
+    def setup_chip_prompt(self):
+        return self._ask("setup_chip")
+
+    def use_up_chip_prompt(self):
+        return self._ask("use_up_chip")
+
+    def wipe_used_up_prompt(self):
+        return self._ask("wipe_used_up")
 
     def quick_unlock_prompt(self, hours: int):
         return self._ask("quick_unlock", hours=hours)

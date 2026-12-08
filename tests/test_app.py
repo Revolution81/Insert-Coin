@@ -82,6 +82,9 @@ def create_wallet(app, pin="1234", use_chip=False):
         if not use_chip:
             press(app, "KEY_DOWN")                # NO CHIP
         enter(app)
+        if getattr(app.visible, "title", "") == "SET UP CHIP?":
+            press(app, "KEY_Z")                   # a blank chip: YES, it's permanent
+            enter(app)
     type_text(app, pin)
     enter(app)
     type_text(app, pin)
