@@ -225,9 +225,13 @@ def test_blank_chip_shows_info(app, monkeypatch):  # noqa: F811
         app.signer.local.bind_chip(pin="1234")       # USE IT is for ready chips only
 
 
-def _row(app, name):
+def _names(app):
     items = app.visible.items() if callable(app.visible.items) else app.visible.items
-    app.visible.sel = [it[0] for it in items].index(name)
+    return [(it() if callable(it) else it)[0] for it in items]
+
+
+def _row(app, name):
+    app.visible.sel = _names(app).index(name)
     enter(app)
 
 
@@ -265,7 +269,7 @@ def test_blank_chip_from_setup_to_used_up(app, monkeypatch):  # noqa: F811
     assert app.signer.chip_tries()["left"] == L.TRY_LIMIT
 
     chip_menu(app, m5=False)
-    assert [it[0] for it in app.visible.items] == ["TRIES LEFT", "TEST CHIP", "STOP USING IT"]
+    assert _names(app) == ["TRIES LEFT", "TEST CHIP", "LOCK IF PULLED", "STOP USING IT"]
     _row(app, "TRIES LEFT")
     assert app.visible.lines[0] == f"Tries left: {L.TRY_LIMIT}"
     press(app, "KEY_BACKSPACE")
@@ -305,6 +309,44 @@ def test_new_wallet_on_a_blank_chip_from_the_start(app, monkeypatch):  # noqa: F
     settle(app)
     type_text(app, "1234")
     enter(app)
+    assert app.signer.status()["unlocked"]
+
+
+def test_blank_chip_pulled_out_locks(app, monkeypatch):  # noqa: F811
+    """LOCK IF PULLED for the blank chip: pulled while open, the wallet
+    locks; plugged back, the PIN opens it again."""
+    from core.hw import atecc
+    monkeypatch.setenv("CZ_SE", "sim-blank")
+    app.refresh_hardware()
+    create_wallet(app, pin="1234", use_chip=True)
+    assert app.signer.chip_present() is True
+    app._gpio_chip_check()
+    settle(app)
+    assert app.signer.status()["unlocked"]               # there: nothing happens
+    monkeypatch.setattr(atecc.time, "sleep", lambda s: None)
+    sim = atecc._sim_singleton(True)
+    sim.unplug()
+    import time as _t
+    monkeypatch.setattr(_t, "sleep", lambda s: None)
+    app._gpio_chip_check()
+    settle(app)
+    assert not app.signer.status()["unlocked"]
+    assert app.signer.chip_present() is None             # locked: nothing to watch
+    sim.unplugged = False
+    type_text(app, "1234")
+    enter(app)
+    assert app.signer.status()["unlocked"]
+
+
+def test_blank_chip_lock_if_pulled_off(app, monkeypatch):  # noqa: F811
+    from core.hw import atecc
+    monkeypatch.setenv("CZ_SE", "sim-blank")
+    app.refresh_hardware()
+    create_wallet(app, pin="1234", use_chip=True)
+    app.settings.chip_lock = False
+    atecc._sim_singleton(True).unplug()
+    app._gpio_chip_check()
+    settle(app)
     assert app.signer.status()["unlocked"]
 
 

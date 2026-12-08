@@ -21,6 +21,7 @@ from __future__ import annotations
 import hashlib
 import sys
 import os
+import threading
 import time
 
 ADDRESSES = (0x35, 0x60)          # Trust&GO (Unit ID), factory default blank
@@ -38,6 +39,12 @@ STATUS = {0x01: "checkmac failed", 0x03: "parse error", 0x05: "ECC fault",
 OP_NAMES = {0x30: "Info", 0x02: "Read", 0x40: "GenKey", 0x43: "ECDH", 0x1B: "Random",
             0x16: "Nonce", 0x15: "GenDig", 0x28: "CheckMac", 0x08: "MAC", 0x12: "Write",
             0x17: "Lock", 0x24: "Counter", 0x47: "SHA", 0x1C: "DeriveKey"}
+
+
+# One chip conversation at a time in this process: a presence check from the
+# app (chip_answers) must never wake or sleep a chip in the middle of a
+# multi-step PIN check, which would lose its TempKey.
+BUS_LOCK = threading.RLock()
 
 
 class ChipError(Exception):
@@ -135,13 +142,14 @@ class ATECC:
         self._session = 0
 
     def _cmd(self, opcode, p1, p2, data=b""):
-        if self._session:                     # inside session(): stay awake
-            return self._send(opcode, p1, p2, data)
-        self._wake()
-        try:
-            return self._send(opcode, p1, p2, data)
-        finally:
-            self.t.sleep()
+        with BUS_LOCK:
+            if self._session:                 # inside session(): stay awake
+                return self._send(opcode, p1, p2, data)
+            self._wake()
+            try:
+                return self._send(opcode, p1, p2, data)
+            finally:
+                self.t.sleep()
 
     def _wake(self):
         self.t.wake()
@@ -166,15 +174,23 @@ class ATECC:
 
         class _S:
             def __enter__(self_):
-                if not chip._session:
-                    chip._wake()
+                BUS_LOCK.acquire()
+                try:
+                    if not chip._session:
+                        chip._wake()
+                except BaseException:
+                    BUS_LOCK.release()
+                    raise
                 chip._session += 1
                 return chip
 
             def __exit__(self_, *exc):
-                chip._session -= 1
-                if not chip._session:
-                    chip.t.sleep()
+                try:
+                    chip._session -= 1
+                    if not chip._session:
+                        chip.t.sleep()
+                finally:
+                    BUS_LOCK.release()
                 return False
         return _S()
 
@@ -486,11 +502,37 @@ def serial_tag(chip: ATECC) -> str:
     return hashlib.sha256(chip.serial()).hexdigest()[:16]
 
 
+def chip_answers(tag: str) -> bool:
+    """Is the chip with this serial tag still connected? Cheap enough to ask
+    every second: the chip already open answers an Info (one wake), and only
+    if none is open is the bus scanned."""
+    if os.environ.get("CZ_SE") in ("sim", "sim-blank", "none"):
+        chip = find_chip(tag)
+        try:
+            return chip is not None and bool(chip.info())
+        except (OSError, ChipError):
+            return False
+    for key, chip in list(_OPEN.items()):
+        if not key.startswith("hw:") or chip._config is None:
+            continue
+        try:
+            if serial_tag(chip) != tag:
+                continue
+            chip.info()
+            return True
+        except (OSError, ChipError):
+            continue
+    return find_chip(tag) is not None
+
+
 def find_chip(tag: str) -> ATECC | None:
     """The connected chip whose serial_tag is `tag`, wherever it sits."""
     if os.environ.get("CZ_SE") in ("sim", "sim-blank", "none"):
-        chip = open_chip()[0]
-        return chip if chip is not None and serial_tag(chip) == tag else None
+        try:
+            chip = open_chip()[0]
+            return chip if chip is not None and serial_tag(chip) == tag else None
+        except (OSError, ChipError):
+            return None
     for chip, st in scan_chips():
         try:
             if serial_tag(chip) == tag:

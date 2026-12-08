@@ -256,6 +256,10 @@ after each step if something looks wrong.
       10 (the chip) and the card's count says 7. Right PIN: both back up.
 - [ ] **Unplugged:** pull the chip, unlock: "Secure chip not connected", no
       try used (TRIES LEFT the same after plugging it back).
+- [ ] **Pulled while open** (0.9.9, LOCK IF PULLED on): with the wallet
+      unlocked, pull a chip wire: within about 2 s it locks, "CHIP PULLED
+      OUT: LOCKED". Plug it back, the PIN opens it. With LOCK IF PULLED off,
+      nothing happens.
 - [ ] **Copied card:** image the card on the PC (Win32 Disk Imager Read).
       On the device, 2 wrong PINs. Write the image back, boot: TRIES LEFT
       still says 11 (the chip counted them; the card's count is back).

@@ -313,6 +313,15 @@ class Signer:
         self._game = None
         return self.chip_status()
 
+    def chip_present(self) -> bool | None:
+        """For LOCK IF PULLED on a blank chip: is the seed's chip still
+        connected? None when the seed isn't on a blank chip or the wallet is
+        locked (nothing to watch). No PIN, no try: one wake of the chip."""
+        from .hw.atecc import chip_answers
+        if self._root is None or not self.vault.exists() or not self.vault.info().get("blank_chip"):
+            return None
+        return chip_answers(self.vault.chip_tag())
+
     def chip_tries(self) -> dict:
         """The blank chip's own count: wrong PINs since the last right one,
         and tries left before it refuses for good. No PIN needed."""

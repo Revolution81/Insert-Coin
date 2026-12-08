@@ -2,6 +2,17 @@
 
 Newest first. Version numbers follow `core/version.py`; every release is signed (see `tools/release.py`).
 
+## 0.9.9: LOCK IF PULLED for the blank chip
+
+- **LOCK IF PULLED** (SECURE CHIP, on by default) now works for the blank
+  chip too, wherever it's wired: while the wallet is open the chip is asked
+  once a second whether it's still there (one wake, no PIN, no try). Missing
+  three times in a row, about a second in all, and the wallet locks; plug
+  it back in and the PIN opens it. Before, only the side port's M5 chip was
+  watched. The setting is shared by both chips.
+- Chip commands in the signer now take turns (one lock for the chip bus),
+  so the once-a-second check can never land in the middle of a PIN check.
+
 ## 0.9.8: the right chip says MISSING
 
 - **Fixed: HARDWARE › M5 SECURE CHIP said MISSING** once the seed was on a

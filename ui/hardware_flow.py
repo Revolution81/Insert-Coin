@@ -179,12 +179,8 @@ def chip_menu(app, m5: bool = True):
             app.prompt("unbind_chip_prompt",
                        lambda app, st: (app.refresh_hardware(), _reopen(app)))
 
-        def lock_toggle(app, step):
-            app.settings.chip_lock = not app.settings.chip_lock
-            app.settings.save()
         if c.get("where") == "GROVE":                   # the watch only sees the side port
-            items.append(lambda: ("LOCK IF PULLED", None, "ON" if app.settings.chip_lock else "OFF",
-                                  "green" if app.settings.chip_lock else "grey", lock_toggle))
+            items.append(_lock_row(app))
         items.append(("STOP USING IT", stop, "", "red"))
     elif state == "missing":
         info += ["Your seed needs the chip,", "but it isn't connected."]
@@ -253,8 +249,18 @@ def _guard_rows(app) -> list:
             "it can't be set up again."], lambda app: app.prompt(
                 "unbind_chip_prompt", lambda app, st: (app.refresh_hardware(), _reopen(app))),
             danger=True))
-    return [("TRIES LEFT", tries), ("TEST CHIP", test_chip_menu),
+    return [("TRIES LEFT", tries), ("TEST CHIP", test_chip_menu), _lock_row(app),
             ("STOP USING IT", stop, "", "red")]
+
+
+def _lock_row(app):
+    """LOCK IF PULLED: the open wallet locks as soon as the seed's chip is
+    pulled out (the side port's M5 chip, or a blank chip on the header)."""
+    def toggle(app, step):
+        app.settings.chip_lock = not app.settings.chip_lock
+        app.settings.save()
+    return lambda: ("LOCK IF PULLED", None, "ON" if app.settings.chip_lock else "OFF",
+                    "green" if app.settings.chip_lock else "grey", toggle)
 
 
 TEST_STEPS = [

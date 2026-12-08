@@ -262,6 +262,7 @@ class App:
     SIDE_WATCH_S = 0.25                                # how often an I2C unit is checked
     FINGER_PROBE_S = 8.0                               # asking an empty port takes ~5 s
     CHIP_WANTED_S = 2.0                                # the seed's chip unplugged: look sooner
+    GPIO_CHIP_EVERY = 4                                # blank chip: checked once a second
 
     def _start_side_watch(self):
         """On the device: notice a unit leaving the side port (and a
@@ -276,10 +277,14 @@ class App:
         self._side_watching = True
 
         def loop():
+            n = 0
             while not getattr(self, "exit_requested", False):
                 time.sleep(self.SIDE_WATCH_S)
+                n += 1
                 try:
                     self._side_check()
+                    if n % self.GPIO_CHIP_EVERY == 0:
+                        self._gpio_chip_check()
                 except Exception as e:  # noqa: BLE001 - never stop over this
                     print(f"side port watch: {e}", file=sys.stderr, flush=True)
         threading.Thread(target=loop, daemon=True, name="side-watch").start()
@@ -387,8 +392,32 @@ class App:
             menu.items = menu.refresh()
         self._shown()
 
+    def _gpio_chip_check(self):
+        """LOCK IF PULLED for a blank chip (the GPIO header, or wherever it
+        sits): while the wallet is open, the chip is asked once a second
+        whether it's still there (one wake, no PIN). Three misses in a row
+        (about half a second apart) lock the wallet; one could be a glitch."""
+        if not self.settings.chip_lock:
+            return
+        for i in range(3):
+            try:
+                here = self.signer.chip_present()
+            except Exception:  # noqa: BLE001 - signer busy or restarting: ask next time
+                return
+            if here is not False:                    # there, or nothing to watch
+                return
+            if i < 2:
+                time.sleep(0.5)
+        chips = self._chips()
+
+        def pulled(app):
+            app.hw["chip"] = chips
+            if not app.chip_pulled():
+                app.hardware_changed()
+        self.post(pulled)
+
     def chip_pulled(self) -> bool:
-        """The seed's chip just left the side port. With LOCK IF PULLED on
+        """The seed's chip was just pulled out. With LOCK IF PULLED on
         (the default), an open wallet locks at once, like taking a key out.
         True if it locked."""
         if not self.settings.chip_lock:
