@@ -2,6 +2,22 @@
 
 Newest first. Version numbers follow `core/version.py`; every release is signed (see `tools/release.py`).
 
+## 0.9.10: a glitch is never "used up"
+
+- **Fixed (found by tonight's overnight tests, never seen on the device):**
+  a one-off chip error during unlock (a watchdog, a garbled reply) could
+  be read as the chip's own verdict: "the chip doesn't know this device"
+  or CHIP USED UP, which offers WIPE without a PIN. Now only the chip's
+  actual "doesn't match" status means another pairing, and "used up" also
+  needs the chip's counters to agree. Anything else is a plain error; the
+  next try works.
+- Overnight checks on the simulator (watchdog modelled): chip #1's night
+  replayed (0.9.6's failed setup and 2-try unlocks, at 8 different
+  watchdog timings), then 0.9.10 on the same chip and card: 40 unlocks in
+  a row, each first try, and the whole 10c checklist through the wipe;
+  the once-a-second pull check hammered alongside 30 unlocks and two PIN
+  changes, 0 errors (without the chip lock it broke an unlock).
+
 ## 0.9.9: LOCK IF PULLED for the blank chip
 
 - **LOCK IF PULLED** (SECURE CHIP, on by default) now works for the blank

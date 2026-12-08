@@ -22,7 +22,7 @@ import os
 
 from . import atecc_layout as L
 from . import atecc_proto as P
-from .atecc import ATECC, ChipError, crc16
+from .atecc import EXEC_ERROR, MISCOMPARE, ATECC, ChipError, crc16
 
 OP_READ, OP_WRITE, OP_LOCK, OP_NONCE, OP_GENDIG = 0x02, 0x12, 0x17, 0x16, 0x15
 OP_CHECKMAC, OP_MAC, OP_SHA, OP_COUNTER, OP_DERIVEKEY = 0x28, 0x08, 0x47, 0x24, 0x1C
@@ -65,7 +65,12 @@ class BlankChip:
         try:
             self.chip.raw(OP_CHECKMAC, 0x01, L.PAIRING, bytes(32) + resp + od)
         except ChipError as e:
-            raise NotThisChip("the chip doesn't know this device") from e
+            # only the chip's own "doesn't match" means another pairing (or an
+            # ended chip); a glitch, a watchdog or a missing reply stays a
+            # ChipError: never read as "this card can't use the chip"
+            if e.status == MISCOMPARE:
+                raise NotThisChip("the chip doesn't know this device") from e
+            raise
 
     def _gendig(self, slot: int, value: bytes) -> bytes:
         tk = self._nonce()
@@ -107,11 +112,15 @@ class BlankChip:
         """HMAC with the chip's ATTEMPT key (counts in Counter0), then mixed
         with the pairing secret since the HMAC crosses the wires in clear
         (COLDCARD's ae_mixin_key)."""
-        try:                                  # just paired, so a refusal here is the limit
+        try:
             self.chip.raw(OP_SHA, 0x04, L.ATTEMPT)
             out = self.chip.raw(OP_SHA, 0xC2, 32, pin_key)
         except ChipError as e:
-            raise ChipUsedUp("the chip's try limit is reached") from e
+            # just paired, so the chip refusing the key is the limit; but say
+            # so only once its counters agree (a glitch is just an error)
+            if e.status == EXEC_ERROR and self.tries()[1] == 0:
+                raise ChipUsedUp("the chip's try limit is reached") from e
+            raise
         return hashlib.sha256(self.pairing + pin_key + bytes([L.ATTEMPT]) + out).digest()
 
     # ------------------------------------------------------------ state

@@ -261,3 +261,26 @@ def test_setup_cut_off_before_the_secret_gets_one(tmp_path, monkeypatch):
     secret = bc.unlock(_hmac(_argon(PIN, v._read()["kdf"]), BC_PIN_LABEL))
     assert secret != bytes(32)
     assert v.unlock(PIN).mnemonic == WORDS.strip()
+
+
+@pytest.mark.parametrize("op,status", [(0x28, 0xEE), (0x28, 0xFF), (0x47, 0xEE), (0x47, 0x0F)])
+def test_a_glitch_is_never_read_as_used_up(tmp_path, op, status):
+    """A chip error that isn't the chip's own verdict (watchdog, bad CRC, a
+    refusal with tries left) must not say CHIP USED UP or 'not this chip',
+    and must not let WIPE go ahead without a PIN."""
+    from core.hw.atecc import ChipError
+    v, plug = bound(tmp_path)
+    real = plug.sim.command
+    hit = {"n": 0}
+
+    def flaky(pkt, opcode):
+        if pkt[2] == op and hit["n"] == 0:
+            hit["n"] += 1
+            return plug.sim._reply(bytes([status]))
+        return real(pkt, opcode)
+    plug.sim.command = flaky
+    with pytest.raises(ChipError):
+        v.unlock(PIN)
+    plug.sim.command = real
+    assert v.unlock(PIN).mnemonic == WORDS.strip()       # next try is fine
+    assert v.chip_tries()[1] == L.TRY_LIMIT

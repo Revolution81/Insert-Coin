@@ -48,7 +48,12 @@ BUS_LOCK = threading.RLock()
 
 
 class ChipError(Exception):
-    pass
+    def __init__(self, msg: str = "", status: int | None = None):
+        super().__init__(msg)
+        self.status = status          # the chip's own status byte, when it answered with one
+
+
+MISCOMPARE, EXEC_ERROR = 0x01, 0x0F
 
 
 def crc16(data: bytes) -> bytes:
@@ -76,7 +81,7 @@ def parse_reply(raw: bytes) -> bytes:
         raise ChipError("secure chip reply CRC error")
     data = raw[1:n - 2]
     if len(data) == 1 and data[0] != 0x00:
-        raise ChipError(f"secure chip: {STATUS.get(data[0], hex(data[0]))}")
+        raise ChipError(f"secure chip: {STATUS.get(data[0], hex(data[0]))}", data[0])
     return data
 
 
