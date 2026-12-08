@@ -38,7 +38,7 @@ MAX_BYTES = 4 * 1024 * 1024
 KEEP = 5
 NAME_RE = re.compile(r"^czw-[0-9a-f]{12}-\d{8}-\d{6}\.bak$")
 SETTINGS_KEYS = ("electrum_url", "use_tor", "tor_proxy", "stop_gap", "auto_lock_s",
-                 "qr_format", "accounts", "explorer", "sound")
+                 "qr_format", "accounts", "explorer", "sound", "card_wallets")
 
 
 class BackupError(Exception):
@@ -120,6 +120,8 @@ def wallet_refs(app) -> list[tuple[str, str, str | None, str | None]]:
         out.append((a["id"], info["descriptor"], info["change_descriptor"], None))
     for e in app.signer.list_multisig():
         out.append((e["id"], e["descriptor"], None, e.get("role")))
+    for e in app.settings.card_wallets:
+        out.append((e["id"], e["descriptor"], e["change"], None))
     return out
 
 
@@ -154,6 +156,17 @@ def apply(app, data: dict) -> None:
             for a in st.get("accounts", []):
                 if isinstance(a, dict) and a.get("id") not in have:
                     s.accounts.append({"id": str(a["id"]), "name": str(a.get("name", ""))[:16]})
+        elif k == "card_wallets":                    # merged, each one checked
+            from .cardwallet import CardWalletError, validate
+            have = {e["id"] for e in s.card_wallets}
+            for e in st.get("card_wallets", []) or []:
+                try:
+                    e = validate(e, s.network)
+                except (CardWalletError, KeyError, TypeError):
+                    continue
+                if e["id"] not in have:
+                    s.card_wallets.append(e)
+                    have.add(e["id"])
         elif k in st:
             setattr(s, k, st[k])
     s.save()

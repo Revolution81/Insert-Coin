@@ -362,6 +362,8 @@ class HomeScreen(Screen):
         if app.wallet and app.wallet.kind == "inherit":
             from .inherit_flow import home_lines
             (sub, col), status = home_lines(app)
+        elif app.card_wallet:
+            sub, col = f"{app.wallet_name.upper()[:14]}  CARD WALLET  FP {app.card_wallet['xfp']}", "gold"
         elif app.wallet_id and app.wallet.kind == "single":
             kind = "TAPROOT" if app.wallet.taproot else "SEGWIT"
             name = app.wallet_name.upper()[:14]
@@ -450,6 +452,11 @@ class ReceiveScreen(Screen):
 def verify_address(app, index, shown, change=False):
     """The signer derives the address itself and shows it on its screen;
     this app only learns whether they matched."""
+    if app.card_wallet:
+        app.push(MessageScreen("CARD WALLET", [
+            "Its addresses come from the", "card's key, not your seed,", "so the signer can't check",
+            "them. Nunchuk or Sparrow with", "the same card show the same."]))
+        return
     def done(app, addr):
         if addr != shown:
             app.push(MessageScreen("MISMATCH!", [
@@ -471,6 +478,10 @@ def _formats(app):
 def sign_message_flow(app, index):
     """Sign a text message with this address's key (single-sig wallets)."""
     from core import message as msg
+    if app.card_wallet:
+        app.push(MessageScreen("NOT WITH A CARD", ["Message signing isn't", "available for a card",
+                                                    "wallet yet."]))
+        return
     if app.wallet.kind != "single":
         app.push(MessageScreen("SINGLE-SIG ONLY", ["Message signing works with",
                                                    "your single-sig wallet's",
@@ -628,7 +639,8 @@ def send_flow(app, coins=None, prefill=None):
         def work():
             built = app.wallet.build(addr, sats, rate, coins, fee_from_amount=fee_from_amount)
             built["label"] = label
-            if pj["url"] and app.wallet.kind == "single" and not built.get("silent"):
+            if pj["url"] and app.wallet.kind == "single" and not built.get("silent") \
+                    and not app.card_wallet:
                 built["payjoin"] = pj["url"]
             return built
 
@@ -733,6 +745,11 @@ def sign_and_send(app, built):
             raw = open(os.path.join(app.outbox_dir, f"{txid}.hex")).read().strip()
             app.push(outbox_qr_screen(raw))
 
+    if app.card_wallet:                             # the TAPSIGNER signs, not the signer
+        from .nfc_flow import card_sign
+        card_sign(app, built, lambda app, signed, summary: app.job(
+            "SENDING..." if app.online else "SAVING...", lambda: work(signed, summary), done))
+        return
     if built.get("payjoin") and app.online:
         app.prompt("sign_prompt", signed_by_signer, on_cancel=lambda app: app.home(),
                    psbt=built["psbt"], payjoin=True)
@@ -1799,7 +1816,7 @@ def export_watch_only(app):
         app.push(MessageScreen("SINGLE-SIG ONLY", ["For a multisig, use", "WALLETS > the wallet >",
                                                    "SHOW DESCRIPTOR."]))
         return
-    desc, key = watch_only_texts(app.account or app.public)
+    desc, key = watch_only_texts(app.card_wallet or app.account or app.public)
     note = ["Public keys only:", "can watch, can't spend.", "Import in Sparrow as an",
             "airgapped wallet."]
     app.push(AnimatedQRScreen("DESCRIPTOR", [desc], note, views=[

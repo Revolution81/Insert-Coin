@@ -178,8 +178,19 @@ signatures, an unsealed key against the slot's public key, a TAPSIGNER
 signature against the key the PSBT names, genuineness by the certificate
 chain. A fake card can still lie about anything unprovable (e.g. that a
 slot is sealed) and can refuse to cooperate. The SATSCARD sweep is signed
-in the app, since the key is the card's, not your seed's; the TAPSIGNER
-only ever adds signatures to a PSBT the signer already approved.
+in the app, since the key is the card's, not your seed's. As a multisig
+cosigner the TAPSIGNER only adds signatures to a PSBT the signer already
+approved.
+
+**A TAPSIGNER as a wallet of its own** (0.9.11, core/cardwallet.py) is the
+one place a spend is reviewed by the app, not the signer: the card talks
+to the app's reader, holds the only key, and signs what it's given (as in
+Nunchuk, where the phone shows the review). Its watch-only descriptor sits
+in the app's settings; the app can't spend from it without the card and
+its code. Its backup is opened only on the signer's screen (CHECK BACKUP):
+the key from the card's back is typed there, and the app learns only
+whether it was this card's key. Its addresses can't be checked by the
+signer (they aren't from your seed); V on RECEIVE says so.
 
 **The signer's screen code.** The signer now runs Pillow and the UI
 widgets, so its attack surface grew: it parses key events from evdev and

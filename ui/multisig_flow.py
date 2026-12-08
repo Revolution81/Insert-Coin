@@ -71,11 +71,51 @@ def wallets_menu(app):
     for e in entries:
         tag = (e["role"].upper() if e.get("kind") == "inherit" else f"{e['k']}/{e['n']}")
         items.append((e["name"][:16], wallet_menu(e), *tagged(tag, current == e["id"])))
+    for e in app.settings.card_wallets:
+        if e["id"].endswith("-" + app.settings.network):
+            items.append((e["name"][:16], card_wallet_menu(e), *tagged("CARD", current == e["id"])))
     from .inherit_flow import new_inheritance
     items += [("NEW ACCOUNT", new_account),
               ("NEW MULTISIG", new_multisig), ("NEW INHERITANCE", new_inheritance),
               ("IMPORT DESCRIPTOR", import_descriptor), ("MY COSIGNER KEY", my_key)]
     app.push(MenuScreen("WALLETS", items))
+
+
+def card_wallet_menu(e):
+    """A TAPSIGNER wallet (core/cardwallet.py): open it, show its public
+    descriptor, or forget it (the card keeps its key)."""
+    def go(app):
+        def open_it(app):
+            app.switch_wallet(e)
+
+        def show(app):
+            from .flow import watch_only_texts
+            desc, key = watch_only_texts(e)
+            app.push(AnimatedQRScreen("CARD WALLET", [desc], [
+                "Public keys only.", "The same wallet in Sparrow:", "import as airgapped,",
+                "the card signs."], views=[
+                ("DESCRIPTOR", "DESCRIPTOR", [desc], ["Public keys only."]),
+                ("XPUB", "XPUB", [key], ["The card's key with its", "origin (m/84h)."])]))
+
+        def remove(app):
+            def yes(app):
+                if app.wallet_id == e["id"]:
+                    app.switch_wallet(None)
+                app.settings.card_wallets = [x for x in app.settings.card_wallets
+                                             if x["id"] != e["id"]]
+                app.settings.save()
+                app.home()
+                app.push(MessageScreen("REMOVED", [f"{e['name']} is off this device.",
+                                                   "The coins are untouched: the",
+                                                   "card still holds the key.", "",
+                                                   "Tap it again any time:", "USE AS ITS OWN WALLET."]))
+            app.push(ConfirmScreen("REMOVE?", [f"Forget {e['name']}?",
+                                               "The card keeps its key; tap", "it to add it back."],
+                                   yes, danger=True))
+        app.push(MenuScreen(e["name"].upper()[:16], [
+            ("OPEN", open_it), ("SHOW DESCRIPTOR", show), ("REMOVE", remove, "", "red")],
+            info=[f"TAPSIGNER  FP {e['xfp']}", "The card signs: tap it", "when you send."]))
+    return go
 
 
 def account_menu(a):

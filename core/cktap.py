@@ -291,6 +291,33 @@ class Card:
         self.slot_pubkey = b""
         return r.get("slot", cur)
 
+    def dump(self, n: int) -> dict:
+        """Slot n without the code: {"state", "addr" (opened slots)}."""
+        r = self.send("dump", slot=n)
+        if r.get("used") is False:
+            return {"slot": n, "state": "unused", "addr": ""}
+        if r.get("sealed"):
+            return {"slot": n, "state": "sealed", "addr": ""}
+        addr = r.get("addr", "")
+        if not isinstance(addr, str) or not 14 <= len(addr) <= 90:
+            raise CardError("garbled reply")
+        return {"slot": n, "state": "unsealed", "addr": addr, "pubkey": r.get("pubkey", b"")}
+
+    def opened_key(self, cvc: str, n: int, embit_net: dict) -> ec.PrivateKey:
+        """The private key of slot n, already opened (unsealed) before: what
+        sweeps coins left on it. Checked against the slot's address."""
+        info = self.dump(n)
+        if info["state"] != "unsealed":
+            raise CardError("that slot isn't opened")
+        session, auth = self._auth("dump", cvc)
+        r = self.send("dump", slot=n, **auth)
+        if not isinstance(r.get("privkey"), bytes) or len(r["privkey"]) != 32:
+            raise CardError("the card didn't give that slot's key")
+        key = ec.PrivateKey(_xor(r["privkey"], session))
+        if p2wpkh(key.get_public_key()).address(embit_net) != info["addr"]:
+            raise CardError("that key doesn't match the slot's address")
+        return key
+
     def slot_used(self) -> str:
         """'sealed', 'unsealed' or 'unused' for the current slot."""
         cur, _ = self.slot()
@@ -301,11 +328,65 @@ class Card:
 
     # --------------------------------------------------------- TAPSIGNER
     def derive(self, cvc: str, path: list[int]) -> bytes:
+        """Move the card to `path` (hardened only) and return its pubkey
+        there, proven by the card's signature over the chain code."""
         nonce = os.urandom(16)
+        before = self.card_nonce
         session, auth = self._auth("derive", cvc)
         r = self.send("derive", path=list(path), nonce=nonce, **auth)
+        pub = r.get("pubkey") or r.get("master_pubkey", b"")
+        digest = sha256(b"OPENDIME" + before + nonce + r.get("chain_code", b""))
+        if not verify64(pub, digest, r.get("sig", b"")):
+            raise CardError("the card's signature doesn't check out")
         self.refresh()
-        return r.get("pubkey") or r["master_pubkey"]
+        return pub
+
+    @property
+    def set_up(self) -> bool:
+        """A TAPSIGNER has picked its key (its status shows a path)."""
+        return bool(self.status.get("path"))
+
+    def setup_tapsigner(self, cvc: str) -> list[int]:
+        """First use of a TAPSIGNER: the card picks its key (its own random
+        numbers mixed with a chain code from this device). One time only."""
+        if self.set_up:
+            raise CardError("this card is already set up")
+        for _ in range(5):
+            session, auth = self._auth("new", cvc)
+            try:
+                self.send("new", slot=0, chain_code=os.urandom(32), **auth)
+                break
+            except CardError as e:
+                if e.code != 205:                  # the protocol's "try again"
+                    raise
+        else:
+            raise CardError("the card kept asking to retry")
+        self.refresh()
+        if not self.set_up:
+            raise CardError("the card didn't take the setup")
+        return list(self.status["path"])
+
+    def backup(self, cvc: str) -> bytes:
+        """The card's key, encrypted (AES-128-CTR) with the backup key printed
+        on its back. Safe to store anywhere without that key."""
+        session, auth = self._auth("backup", cvc)
+        r = self.send("backup", **auth)
+        data = r.get("data", b"")
+        if not isinstance(data, bytes) or not 60 <= len(data) <= 1024:
+            raise CardError("the card's backup looks wrong")
+        self.refresh()
+        return data
+
+    def change_code(self, cvc: str, new: str) -> None:
+        """New code (6 to 32 digits). The card insists on a backup first,
+        and there is no way back if the new code is forgotten."""
+        if not (new.isdigit() and 6 <= len(new) <= 32):
+            raise CardError("the new code is 6 to 32 digits")
+        session, auth = self._auth("change", cvc)
+        r = self.send("change", data=_xor(new.encode(), session), **auth)
+        if not r.get("success"):
+            raise CardError("the card didn't change its code")
+        self.refresh()
 
     def xpub(self, cvc: str, master: bool = False) -> bip32.HDKey:
         session, auth = self._auth("xpub", cvc)
@@ -327,6 +408,25 @@ class Card:
         xfp = hash160(master.key.sec())[:4].hex()
         version = EMBIT_NETS[NETWORKS[network][1]]["xpub"]
         return f"[{xfp}/48h/{coin}h/0h/2h]{acct.to_string(version=version)}"
+
+    def single_key(self, cvc: str, network: str) -> dict:
+        """The card as a wallet of its own, the way Nunchuk and Coinkite's
+        apps use it: native SegWit, m/84h/coin h/0h. Returns {xfp, path,
+        xpub, descriptor, change}: watch-only descriptors for this device."""
+        from embit.networks import NETWORKS as EMBIT_NETS
+        from .config import NETWORKS
+        coin = NETWORKS[network][2]
+        path = single_path(network)
+        pub = self.derive(cvc, path)
+        master = self.xpub(cvc, master=True)
+        acct = self.xpub(cvc, master=False)
+        if acct.key.sec() != pub:
+            raise CardError("the card's xpub doesn't match its key")
+        xfp = hash160(master.key.sec())[:4].hex()
+        version = EMBIT_NETS[NETWORKS[network][1]]["xpub"]
+        key = f"[{xfp}/84h/{coin}h/0h]{acct.to_string(version=version)}"
+        return {"xfp": xfp, "path": f"m/84h/{coin}h/0h", "xpub": key,
+                "descriptor": f"wpkh({key}/0/*)", "change": f"wpkh({key}/1/*)"}
 
     def sign_digest(self, cvc: str, digest: bytes, subpath: list[int]) -> tuple[bytes, bytes]:
         """(64-byte signature, pubkey) for digest at the card's path/subpath."""
@@ -495,10 +595,22 @@ class SimSatscard(SimCard):
                 "master_pk": sl["master"], "chain_code": sl["cc"]}
 
     def c_dump(self, req):
-        sl = self.slots[req.get("slot", self.cur)]
+        n = req.get("slot", self.cur)
+        if not isinstance(n, int) or not 0 <= n < len(self.slots):
+            raise _Err("bad slot", 400)
+        sl = self.slots[n]
+        if "epubkey" in req:
+            session = self._check_auth(req, "dump")
+            if sl["state"] != "unsealed":
+                return {"slot": n, "sealed": sl["state"] == "sealed",
+                        **({"used": False} if sl["state"] == "unused" else {})}
+            return {"slot": n, "privkey": _xor(sl["priv"], session), "pubkey": sl["pub"],
+                    "chain_code": sl["cc"], "master_pk": sl["master"]}
         if sl["state"] == "unused":
-            return {"slot": req.get("slot"), "used": False}
-        return {"slot": req.get("slot"), "sealed": sl["state"] == "sealed"}
+            return {"slot": n, "used": False}
+        if sl["state"] == "sealed":
+            return {"slot": n, "sealed": True}
+        return {"slot": n, "sealed": False, "addr": self._addr(sl["pub"]), "pubkey": sl["pub"]}
 
     def c_new(self, req):
         self._check_auth(req, "new")
@@ -512,19 +624,59 @@ class SimSatscard(SimCard):
 
 
 class SimTapsigner(SimCard):
-    def __init__(self, **kw):
+    def __init__(self, fresh: bool = False, **kw):
         super().__init__(**kw)
-        self.root = bip32.HDKey.from_seed(os.urandom(32))
-        self.path = [84 + H, 0 + H, 0 + H]
+        self.backup_key = os.urandom(16)          # printed on the card's back
+        self.num_backups = 0 if fresh else 1
+        self.root = None if fresh else bip32.HDKey.from_seed(os.urandom(32))
+        self.path = None if fresh else [84 + H, 0 + H, 0 + H]
         self.signed = 0
 
     def status(self):
         s = super().status()
-        s.update({"tapsigner": True, "path": list(self.path), "num_backups": 1})
+        s.update({"tapsigner": True, "num_backups": self.num_backups})
+        if self.path is not None:
+            s["path"] = list(self.path)
         return s
+
+    def _need_key(self):
+        if self.root is None:
+            raise _Err("no key picked yet", 406)
+
+    def c_new(self, req):
+        self._check_auth(req, "new")
+        if self.root is not None:
+            raise _Err("already set up", 403)
+        cc = req.get("chain_code")
+        if not isinstance(cc, bytes) or len(cc) != 32:
+            raise _Err("chain_code needed", 400)
+        self.root = bip32.HDKey(ec.PrivateKey(os.urandom(32)), cc)
+        self.path = [84 + H, 0 + H, 0 + H]
+        return {"slot": 0}
+
+    def c_backup(self, req):
+        self._check_auth(req, "backup")
+        self._need_key()
+        from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+        path = "m/" + "/".join(f"{p & 0x7FFFFFFF}h" for p in self.path)
+        plain = (self.root.to_string() + "\n" + path + "\n").encode()
+        enc = Cipher(algorithms.AES(self.backup_key), modes.CTR(bytes(16))).encryptor()
+        self.num_backups = min(127, self.num_backups + 1)
+        return {"data": enc.update(plain) + enc.finalize()}
+
+    def c_change(self, req):
+        session = self._check_auth(req, "change")
+        if not self.num_backups:
+            raise _Err("backup first", 425)
+        new = _xor(req.get("data", b""), session)
+        if not (6 <= len(new) <= 32 and new.isdigit()):
+            raise _Err("digits only", 400)
+        self.cvc = new
+        return {"success": True}
 
     def c_derive(self, req):
         self._check_auth(req, "derive")
+        self._need_key()
         path = req.get("path", self.path)
         if any(not (p & H) for p in path) or len(path) > 8:
             raise _Err("hardened only", 400)
@@ -537,11 +689,13 @@ class SimTapsigner(SimCard):
 
     def c_xpub(self, req):
         self._check_auth(req, "xpub")
+        self._need_key()
         k = self.root if req.get("master") else self.root.derive(self.path)
         return {"xpub": k.to_public().serialize()}
 
     def c_sign(self, req):
         session = self._check_auth(req, "sign")
+        self._need_key()
         sub = req.get("subpath", [])
         if len(sub) > 2 or any(p & H for p in sub):
             raise _Err("bad subpath", 400)
@@ -558,12 +712,19 @@ def multisig_path(network: str) -> list[int]:
     return [48 + H, NETWORKS[network][2] + H, 0 + H, 2 + H]
 
 
-def sign_psbt(card: Card, cvc: str, psbt_b64: str, network: str) -> tuple[str, int]:
-    """Add the TAPSIGNER's signatures to a multisig PSBT: every input with a
-    key of this card (its fingerprint, BIP48 path) gets one, checked against
-    the key the PSBT names. Returns (psbt, signatures added)."""
+def single_path(network: str) -> list[int]:
+    from .config import NETWORKS
+    return [84 + H, NETWORKS[network][2] + H, 0 + H]
+
+
+def sign_psbt(card: Card, cvc: str, psbt_b64: str, network: str,
+              single: bool = False) -> tuple[str, int]:
+    """Add the TAPSIGNER's signatures to a PSBT: every input with a key of
+    this card (its fingerprint, at the card's path: BIP48 multisig, or
+    single=True for its own wallet at m/84h) gets one, checked against the
+    key the PSBT names. Returns (psbt, signatures added)."""
     from embit.psbt import PSBT
-    path = multisig_path(network)
+    path = single_path(network) if single else multisig_path(network)
     if list(card.status.get("path", [])) != path:
         card.derive(cvc, path)
     xfp = hash160(card.xpub(cvc, master=True).key.sec())[:4]
@@ -572,12 +733,17 @@ def sign_psbt(card: Card, cvc: str, psbt_b64: str, network: str) -> tuple[str, i
     for i, inp in enumerate(psbt.inputs):
         for pub, der in inp.bip32_derivations.items():
             d = list(der.derivation)
-            if der.fingerprint != xfp or d[:4] != path or len(d) != 6 or pub in inp.partial_sigs:
+            if der.fingerprint != xfp or d[:len(path)] != path or len(d) != len(path) + 2 \
+                    or pub in inp.partial_sigs:
                 continue
-            if inp.witness_script is None:
+            if single:
+                if inp.witness_script is not None or inp.utxo is None or \
+                        inp.utxo.script_pubkey.data != p2wpkh(pub).data:
+                    raise CardError("input isn't the card's own address")
+            elif inp.witness_script is None:
                 raise CardError("input isn't a multisig input")
             digest = psbt.sighash(i)
-            sig, got = card.sign_digest(cvc, digest, d[4:])
+            sig, got = card.sign_digest(cvc, digest, d[len(path):])
             if got != pub.sec():
                 raise CardError("the card signed with a different key than the PSBT names")
             inp.partial_sigs[pub] = der_sig(sig) + b"\x01"
@@ -585,3 +751,29 @@ def sign_psbt(card: Card, cvc: str, psbt_b64: str, network: str) -> tuple[str, i
     if not added:
         raise CardError("this card isn't a signer of that transaction")
     return psbt.to_string(), added
+
+
+def decrypt_backup(data: bytes, key_hex: str) -> tuple[str, str]:
+    """A TAPSIGNER backup opened with the key printed on the card's back
+    (32 hex digits): (xprv, path). Raises CardError if it doesn't open."""
+    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+    k = key_hex.strip().lower()
+    if len(k) != 32 or any(c not in "0123456789abcdef" for c in k):
+        raise CardError("the backup key is 32 hex digits (0-9, a-f)")
+    dec = Cipher(algorithms.AES(bytes.fromhex(k)), modes.CTR(bytes(16))).decryptor()
+    plain = dec.update(data) + dec.finalize()
+    try:
+        lines = plain.decode("ascii").strip().splitlines()
+        xprv = lines[0].strip()
+        bip32.HDKey.from_string(xprv)
+        path = lines[1].strip() if len(lines) > 1 else ""
+    except Exception:  # noqa: BLE001 - wrong key gives noise
+        raise CardError("that key doesn't open this backup")
+    if not xprv[1:4] == "prv":
+        raise CardError("that key doesn't open this backup")
+    return xprv, path
+
+
+def backup_fingerprint(xprv: str) -> str:
+    k = bip32.HDKey.from_string(xprv)
+    return hash160(k.key.get_public_key().sec())[:4].hex()

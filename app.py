@@ -73,6 +73,7 @@ class App:
         self.outbox_dir = os.path.join(APP_DIR, "outbox")
         self.public: dict = {}              # descriptors + fingerprint from the signer
         self.wallet_id: str | None = None   # None = single-sig, else a multisig id
+        self.card_wallet: dict | None = None
         self.wallet_name = "Main"
         self.account: dict | None = None     # public info of the open single-sig account
         self.vault_only = False
@@ -616,6 +617,7 @@ class App:
         if self.wallet:
             self.wallet.disconnect()
         self.vault_only = False             # the signer's rule for this account (shown only)
+        self.card_wallet = None             # a TAPSIGNER wallet: the card signs (core/cardwallet.py)
         if entry is None:
             info = self.public
             self.wallet = WalletService(self.settings, info["descriptor"],
@@ -623,6 +625,11 @@ class App:
             temp = info.get("temporary")
             self.wallet_id, self.wallet_name = None, ("Temp " + temp["label"] if temp else "Main")
             self.account = info
+        elif entry.get("id", "").startswith("card-"):      # a TAPSIGNER wallet
+            self.wallet = WalletService(self.settings, entry["descriptor"], entry["change"],
+                                        entry["xfp"])
+            self.wallet_id, self.wallet_name = entry["id"], entry["name"]
+            self.card_wallet = entry
         elif entry.get("account"):
             info = self.signer.account_info(account=entry["account"])
             self.wallet = WalletService(self.settings, info["descriptor"],

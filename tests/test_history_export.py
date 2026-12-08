@@ -120,3 +120,22 @@ def test_txid_qr_and_export_in_the_ui(app):  # noqa: F811
     assert len(files) == 1
     rows = list(csv.reader(open(os.path.join(core.config.APP_DIR, "exports", files[0]))))
     assert len(rows) == 3 and {r[5] for r in rows[1:]} == {t.txid for t in app.wallet.history()}
+
+
+def test_card_helper_copies_tapsigner_backups(tmp_path, monkeypatch):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "copy_backup", os.path.join(os.path.dirname(__file__), "..", "tools", "copy_backup.py"))
+    cb = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cb)
+    src, dst = tmp_path / "src", tmp_path / "dst"
+    src.mkdir()
+    monkeypatch.setattr(cb, "EXPORT_SRC", str(src))
+    monkeypatch.setattr(cb, "EXPORT_DST", str(dst))
+    good = "InsertCoin-tapsigner-0a1b2c3d-20261208-151500.aes"
+    (src / good).write_bytes(os.urandom(130))
+    assert cb.main(["x", good]) == 0 and (dst / good).read_bytes() == (src / good).read_bytes()
+    big = "InsertCoin-tapsigner-0a1b2c3d-20261208-151501.aes"
+    (src / big).write_bytes(os.urandom(5000))
+    assert cb.main(["x", big]) == 2 and not (dst / big).exists()
+    assert cb.main(["x", "InsertCoin-tapsigner-XYZ-20261208-151500.aes"]) == 2

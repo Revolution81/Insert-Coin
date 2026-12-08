@@ -62,6 +62,7 @@ class Settings:
     share_minutes: int = 10           # SHARE FILES switches itself off after this
     labels: dict = field(default_factory=dict)   # address or txid -> label
     accounts: list = field(default_factory=list)  # extra single-sig accounts: {"id", "name"}
+    card_wallets: list = field(default_factory=list)  # TAPSIGNER wallets (core/cardwallet.py)
 
     @property
     def server(self) -> str:

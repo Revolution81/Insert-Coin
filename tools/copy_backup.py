@@ -30,6 +30,10 @@ EXPORT = re.compile(r"^InsertCoin-history-([0-9a-z-]{1,40})-\d{8}-\d{6}\.csv$")
 EXPORT_MAX = 4 * 1024 * 1024
 EXPORT_HEAD = b"date,status,amount_sats,"
 EXPORT_KEEP = 10
+# TAPSIGNER backups (core/cardwallet.py): the card's own encrypted file,
+# opened only with the key printed on the card. Every one is kept.
+TAPBACKUP = re.compile(r"^InsertCoin-tapsigner-[0-9a-f]{8}-\d{8}-\d{6}\.aes$")
+TAPBACKUP_MAX = 1024
 # paper wallets (core/paper.py), written by the signer
 PAPER_SRC = "/var/lib/czwallet/signer/paper"
 PAPER_DST = "/var/lib/czwallet/paper"       # root:czshare 2770, see install.sh
@@ -79,6 +83,16 @@ def export(name: str) -> int:
     mine = sorted(n for n in os.listdir(EXPORT_DST) if EXPORT.match(n) and n.startswith(prefix))
     for old in mine[:-EXPORT_KEEP]:
         os.remove(os.path.join(EXPORT_DST, old))
+    print(f"copied {name}")
+    return 0
+
+
+def tap_backup(name: str) -> int:
+    data = _read(EXPORT_SRC, name, TAPBACKUP_MAX)
+    if data is None or len(data) < 60:
+        print("not a TAPSIGNER backup", file=sys.stderr)
+        return 2
+    _place(EXPORT_DST, name, data)
     print(f"copied {name}")
     return 0
 
@@ -324,6 +338,8 @@ def main(argv) -> int:
         return wipe()
     if len(argv) == 2 and EXPORT.match(argv[1]):
         return export(argv[1])
+    if len(argv) == 2 and TAPBACKUP.match(argv[1]):
+        return tap_backup(argv[1])
     if len(argv) != 2 or not NAME.match(argv[1]):
         print("bad name", file=sys.stderr)
         return 2

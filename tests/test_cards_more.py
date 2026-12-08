@@ -1,0 +1,170 @@
+"""TAPSIGNER setup, backup, code change and its own wallet; SATSCARD slots
+opened before. Against the simulated cards (core/cktap.py), which follow
+Coinkite's protocol document: a real card is the final check."""
+import pytest
+from embit import bip32
+from embit.networks import NETWORKS
+from embit.psbt import PSBT
+from embit.script import address_to_scriptpubkey
+from embit.transaction import Transaction
+
+from core import cktap
+from core.config import Settings
+from core.wallet import WalletService
+
+from test_core import DEST, fake_tx
+from script_vm import verify_tx
+
+CODE = "123456"
+
+
+def tap(card):
+    c = cktap.Card(card.transmit)
+    c.select()
+    return c
+
+
+# ------------------------------------------------------------ TAPSIGNER
+def test_fresh_tapsigner_setup_once():
+    card = cktap.SimTapsigner(fresh=True)
+    c = tap(card)
+    assert not c.set_up
+    with pytest.raises(cktap.CardError):
+        c.xpub(CODE)                                   # nothing to show yet
+    assert c.setup_tapsigner(CODE) == [84 | cktap.H, cktap.H, cktap.H]
+    assert c.set_up and card.root is not None
+    with pytest.raises(cktap.CardError, match="already set up"):
+        c.setup_tapsigner(CODE)
+
+
+def test_setup_with_a_wrong_code_changes_nothing():
+    card = cktap.SimTapsigner(fresh=True)
+    c = tap(card)
+    with pytest.raises(cktap.CardError) as e:
+        c.setup_tapsigner("000000")
+    assert e.value.code == 401 and card.root is None
+
+
+def test_backup_opens_with_the_key_on_the_back():
+    card = cktap.SimTapsigner(fresh=True)
+    c = tap(card)
+    c.setup_tapsigner(CODE)
+    data = c.backup(CODE)
+    assert c.status["num_backups"] == 1
+    xprv, path = cktap.decrypt_backup(data, card.backup_key.hex())
+    assert path == "m/84h/0h/0h"
+    assert cktap.backup_fingerprint(xprv) == card.root.my_fingerprint.hex()
+    with pytest.raises(cktap.CardError, match="doesn't open"):
+        cktap.decrypt_backup(data, "00" * 16)
+    with pytest.raises(cktap.CardError, match="32 hex"):
+        cktap.decrypt_backup(data, "123")
+
+
+def test_code_change_needs_a_backup_first():
+    card = cktap.SimTapsigner(fresh=True)
+    c = tap(card)
+    c.setup_tapsigner(CODE)
+    with pytest.raises(cktap.CardError) as e:
+        c.change_code(CODE, "24681357")
+    assert e.value.code == 425
+    c.backup(CODE)
+    with pytest.raises(cktap.CardError, match="6 to 32 digits"):
+        c.change_code(CODE, "12ab56")
+    c.change_code(CODE, "24681357")
+    with pytest.raises(cktap.CardError) as e:
+        c.xpub(CODE)
+    assert e.value.code == 401
+    c.xpub("24681357")                                 # the new code works
+
+
+def test_derive_signature_is_checked():
+    card = cktap.SimTapsigner()
+    c = tap(card)
+    real = card.c_derive
+
+    def lie(req):
+        r = real(req)
+        r["chain_code"] = bytes(32)
+        return r
+    card.c_derive = lie
+    with pytest.raises(cktap.CardError, match="signature"):
+        c.derive(CODE, cktap.single_path("signet"))
+
+
+def test_tapsigner_own_wallet_spends(tmp_path):
+    """The card as a wallet of its own (Nunchuk-style wpkh m/84h/1h/0h on
+    signet): watch-only here, the card signs, the tx is valid."""
+    card = cktap.SimTapsigner(fresh=True)
+    c = tap(card)
+    c.setup_tapsigner(CODE)
+    k = c.single_key(CODE, "signet")
+    assert k["path"] == "m/84h/1h/0h" and k["descriptor"].startswith(f"wpkh([{k['xfp']}/84h/1h/0h]tpub")
+    # the same addresses any wallet derives from the card's key (Nunchuk, Sparrow)
+    acct = card.root.derive("m/84h/1h/0h/0/0")
+    from embit.script import p2wpkh
+    w = WalletService(Settings(network="signet"), k["descriptor"], k["change"], k["xfp"],
+                      in_memory=True)
+    _, addr = w.receive_address()
+    assert addr == p2wpkh(acct.key.get_public_key()).address(NETWORKS["signet"])
+    w.record_unconfirmed(fake_tx(address_to_scriptpubkey(addr), 80_000).serialize())
+    built = w.build(DEST, 25_000, fee_rate=2)
+    signed, n = cktap.sign_psbt(c, CODE, built["psbt"], "signet", single=True)
+    assert n == 1 and card.signed == 1
+    tx = w.finalize(signed)
+    p = PSBT.from_string(signed)
+    verify_tx(Transaction.parse(tx.raw),
+              [(p.utxo(i).script_pubkey.data, p.utxo(i).value) for i in range(len(p.inputs))])
+
+
+def test_own_wallet_refuses_another_card():
+    a, b = cktap.SimTapsigner(), cktap.SimTapsigner()
+    ca, cb = tap(a), tap(b)
+    k = ca.single_key(CODE, "signet")
+    w = WalletService(Settings(network="signet"), k["descriptor"], k["change"], k["xfp"],
+                      in_memory=True)
+    _, addr = w.receive_address()
+    w.record_unconfirmed(fake_tx(address_to_scriptpubkey(addr), 50_000).serialize())
+    built = w.build(DEST, 10_000, fee_rate=2)
+    with pytest.raises(cktap.CardError, match="isn't a signer"):
+        cktap.sign_psbt(cb, CODE, built["psbt"], "signet", single=True)
+
+
+def test_moving_between_single_and_multisig_paths():
+    card = cktap.SimTapsigner()
+    c = tap(card)
+    c.cosigner_key(CODE, "signet")
+    assert card.path == cktap.multisig_path("signet")
+    c.single_key(CODE, "signet")
+    assert card.path == cktap.single_path("signet")
+
+
+# ------------------------------------------------------------- SATSCARD
+def test_opened_slot_key_and_address():
+    card = cktap.SimSatscard()
+    c = tap(card)
+    c.unseal(CODE)
+    c.new_slot(CODE)
+    assert c.dump(1)["state"] == "sealed" and c.dump(5)["state"] == "unused"
+    info = c.dump(0)
+    assert info["state"] == "unsealed" and info["addr"] == card._addr(card.slots[0]["pub"])
+    key = c.opened_key(CODE, 0, NETWORKS["test"])
+    assert key.secret == card.slots[0]["priv"]
+    with pytest.raises(cktap.CardError, match="isn't opened"):
+        c.opened_key(CODE, 1, NETWORKS["test"])
+    assert card.slots[1]["state"] == "sealed"          # dump never opens a slot
+
+
+def test_opened_slot_key_must_match_its_address():
+    card = cktap.SimSatscard()
+    c = tap(card)
+    c.unseal(CODE)
+    real = card.c_dump
+
+    def lie(req):
+        r = real(req)
+        if "privkey" in r:
+            r["privkey"] = bytes(31) + b"\x05"
+        return r
+    card.c_dump = lie
+    with pytest.raises(cktap.CardError, match="doesn't match"):
+        c.opened_key(CODE, 0, NETWORKS["test"])

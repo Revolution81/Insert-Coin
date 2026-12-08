@@ -1473,6 +1473,43 @@ def unbind_chip(c):
              lambda c, st: c.finish(st), note="Stop using the chip")
 
 
+# ------------------------------------------------------- TAPSIGNER backup
+def check_card_backup(c, data, xfp):
+    """Open a TAPSIGNER backup with the key printed on the card's back, here
+    on the signer's screen (the key and the backup together are the card's
+    private key, so neither the key nor what it opens goes to the app).
+    Says only whether it opens and is this card's key."""
+    import re
+    from core import cktap
+    if not (isinstance(data, str) and re.fullmatch(r"[0-9a-f]{120,2048}", data)
+            and isinstance(xfp, str) and re.fullmatch(r"[0-9a-f]{8}", xfp)):
+        raise BadRequest("bad backup")
+    blob = bytes.fromhex(data)
+
+    def typed(c, key):
+        try:
+            xprv, path = cktap.decrypt_backup(blob, key.replace(" ", ""))
+            ok = cktap.backup_fingerprint(xprv) == xfp
+            del xprv
+        except cktap.CardError as e:
+            return str(e)[:40]
+        c.pop()
+        if ok:
+            _final(c, MessageScreen("BACKUP GOOD", [
+                "The backup opens with that", "key and holds this card's",
+                f"key (fingerprint {xfp}),", f"path {path[:20]}.", "",
+                "Keep the file and the key", "apart from the card."], border="cyan"),
+                {"ok": True, "path": path[:40]})
+        else:
+            _final(c, MessageScreen("NOT THIS CARD", [
+                "The backup opens, but it", "holds another card's key."], border="red"),
+                {"ok": False})
+        return None
+    c.push(TextInputScreen("BACKUP KEY", "Key on the card's back:", typed,
+                           allowed="0123456789abcdefABCDEF ", max_len=40,
+                           info=lambda s: f"{len(s.replace(' ', ''))} of 32 hex digits"))
+
+
 # ------------------------------------------------------- blank chip
 def setup_chip(c):
     """Lock a blank ATECC608 as this seed's PIN guard. PERMANENT for the

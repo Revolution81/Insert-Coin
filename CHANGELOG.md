@@ -2,6 +2,29 @@
 
 Newest first. Version numbers follow `core/version.py`; every release is signed (see `tools/release.py`).
 
+## 0.9.11: SATSCARD and TAPSIGNER in full
+
+Never tried on real cards yet (docs/HARDWARE_TEST.md 8a): it follows
+Coinkite's protocol document and passes against simulated cards.
+
+- **TAPSIGNER as a wallet of its own** (TAPSIGNER › USE AS ITS OWN WALLET):
+  native SegWit at m/84h, the same addresses Nunchuk shows for the card.
+  This device watches; to send, it shows the transaction and you tap the
+  card and type its code. It's listed under WALLETS (tagged CARD), with its
+  public descriptor for Sparrow, and comes back with card backups.
+- **SET UP CARD** for a new TAPSIGNER (it picks its key, once), **BACK UP
+  CARD** (the card's own encrypted backup, to InsertCoin-exports on the
+  microSD and as a QR), **CHECK BACKUP** (opened on the signer's screen with
+  the key from the card's back: is it really this card's key?), and
+  **CHANGE CODE** (the card insists on a backup first).
+- The TAPSIGNER menu checks the card is a genuine Coinkite card, as the
+  SATSCARD menu does.
+- **SATSCARD › OPENED SLOTS**: every slot opened before (here or in
+  another app), with what's left on it, and SWEEP for those coins. An
+  opened current slot shows its address and balance too.
+- The card's own signature on a key change (derive) is now checked.
+- Codes up to 32 digits (a TAPSIGNER's changed code can be longer than 6).
+
 ## 0.9.10: a glitch is never "used up"
 
 - **Fixed (found by tonight's overnight tests, never seen on the device):**

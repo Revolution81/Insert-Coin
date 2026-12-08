@@ -181,6 +181,38 @@ missing, we change the boot config and reboot.
 - [ ] Tap a SATSCARD (T on home): slot and address show; GENUINE check passes.
 - [ ] Tap a TAPSIGNER: its key can be added to a 2-of-2 multisig on signet.
 
+## 8a. SATSCARD and TAPSIGNER in full (0.9.11)
+
+Never tried on real cards: the code follows Coinkite's protocol document
+and passes against simulated cards. Read-only first, then small amounts.
+The NFC Cap is on the top header, so the blank chip can't be there at the
+same time.
+
+**SATSCARD** (mainnet card: the wallet must be on Bitcoin, or it says
+CARD IS FOR MAINNET)
+- [ ] Tap: slot, address and "Genuine Coinkite card". The address matches
+      the one Coinkite's app (or satscard.com) shows for the slot.
+- [ ] Deposit a small amount; Online, the balance shows.
+- [ ] SWEEP TO WALLET: arrives in the open wallet; the slot now says OPENED.
+- [ ] OPENED SLOTS lists it, EMPTY once the sweep confirms.
+- [ ] SET UP NEXT SLOT: slot 2, a new address.
+
+**TAPSIGNER** (if it's new, it says NOT SET UP YET)
+- [ ] New card: SET UP CARD, then BACK UP right away. From a PC, the file
+      is in InsertCoin-exports on the microSD.
+- [ ] CHECK BACKUP: type the backup key from the card's back (on the signer's
+      screen): BACKUP GOOD. A wrong key: "doesn't open this backup".
+- [ ] Already set up in Nunchuk: skip setup; Backups made shows its count.
+- [ ] USE AS ITS OWN WALLET: the receive address matches what Nunchuk shows
+      for the same card (first address).
+- [ ] Receive a small amount, then SEND: the review shows, tap the card,
+      code, SENT. The transaction shows up in Nunchuk too.
+- [ ] CHANGE CODE (after a backup): the new code works, the old one doesn't.
+      Write the new code down first: forgotten means only the backup helps.
+- [ ] V on RECEIVE and M (sign message) explain they're not for card wallets.
+- [ ] WALLETS › the card › REMOVE, then USE AS ITS OWN WALLET again: same
+      addresses, history back after a sync.
+
 ## 8b. LAN and USB stick
 
 - [ ] **LAN:** Online, plug a network cable in. The status bar shows a plug
