@@ -35,6 +35,11 @@ STATUS = {0x01: "checkmac failed", 0x03: "parse error", 0x05: "ECC fault",
           0xEE: "watchdog", 0xFF: "CRC error"}
 
 
+OP_NAMES = {0x30: "Info", 0x02: "Read", 0x40: "GenKey", 0x43: "ECDH", 0x1B: "Random",
+            0x16: "Nonce", 0x15: "GenDig", 0x28: "CheckMac", 0x08: "MAC", 0x12: "Write",
+            0x17: "Lock", 0x24: "Counter", 0x47: "SHA", 0x1C: "DeriveKey"}
+
+
 class ChipError(Exception):
     pass
 
@@ -131,12 +136,26 @@ class ATECC:
 
     def _cmd(self, opcode, p1, p2, data=b""):
         if self._session:                     # inside session(): stay awake
-            return parse_reply(self.t.command(packet(opcode, p1, p2, data), opcode))
-        self.t.wake()
+            return self._send(opcode, p1, p2, data)
+        self._wake()
         try:
-            return parse_reply(self.t.command(packet(opcode, p1, p2, data), opcode))
+            return self._send(opcode, p1, p2, data)
         finally:
             self.t.sleep()
+
+    def _wake(self):
+        self.t.wake()
+        self._woke = time.monotonic()
+
+    def _send(self, opcode, p1, p2, data):
+        try:
+            return parse_reply(self.t.command(packet(opcode, p1, p2, data), opcode))
+        except ChipError as e:
+            # to the boot log: which command and how long after waking (no data)
+            ms = (time.monotonic() - getattr(self, "_woke", time.monotonic())) * 1000
+            print(f"chip: {OP_NAMES.get(opcode, hex(opcode))} {p1:#04x} {p2:#06x}: {e}, "
+                  f"{ms:.0f} ms after wake", file=sys.stderr, flush=True)
+            raise
 
     def session(self):
         """Keep the chip awake across several commands: sleeping makes it
@@ -148,7 +167,7 @@ class ATECC:
         class _S:
             def __enter__(self_):
                 if not chip._session:
-                    chip.t.wake()
+                    chip._wake()
                 chip._session += 1
                 return chip
 

@@ -54,6 +54,13 @@ def status_icons(app) -> list:
 # ------------------------------------------------------------------ menu
 
 
+def needs_chip(app, m5: bool) -> bool:
+    """Whether the seed is locked to this kind of chip: the M5 one (a
+    Trust&GO), or a blank chip set up by Insert Coin (on the GPIO header)."""
+    main = app.hw["chip"]
+    return bool(main.get("in_use")) and bool(main.get("blank_chip")) != m5
+
+
 def found_chip(app, m5: bool) -> dict | None:
     """M5Stack's chip (Unit ID, a Trust&GO at 0x35) or any other (a blank
     ATECC608 on the GPIO header), from the last scan."""
@@ -73,7 +80,7 @@ def _chip_row(app, m5: bool):
     c = found_chip(app, m5)
     main = app.hw["chip"]
     if c is None:
-        if main.get("in_use") and m5:                   # the seed needs it (always a Trust&GO)
+        if needs_chip(app, m5):                         # the seed needs it
             return "MISSING", "red"
         return "NONE", "grey"
     if main.get("in_use") and c.get("serial") == main.get("serial"):
@@ -134,10 +141,10 @@ def chip_menu(app, m5: bool = True):
                   "(Grove) port, then RESCAN."] if m5 else
                  ["No chip found on the GPIO", "header (pins 3 SDA, 1 SCL,", "power pin 6, GND pin 4).",
                   "Not with the Cap fitted:", "they share those pins."])
-        if m5 and main.get("in_use") and not found_chip(app, True):
+        if needs_chip(app, m5) and not found_chip(app, m5):
             lines = ["Your seed needs this chip,", "but it isn't connected.", ""] + lines
         app.push(MessageScreen("M5 SECURE CHIP" if m5 else "SECURE CHIP", lines,
-                               border="red" if main.get("in_use") and m5 else "light"))
+                               border="red" if needs_chip(app, m5) else "light"))
         return
     c = dict(c)
     if main.get("in_use") and c.get("serial") == main.get("serial"):

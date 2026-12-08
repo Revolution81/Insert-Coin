@@ -12,6 +12,12 @@ Newest first. Version numbers follow `core/version.py`; every release is signed 
   well under 0.3 s), and the simulator models the watchdog so the tests
   catch it. Nothing on the chip was lost: it writes the new limit before
   the bumps, and a setup cut short before the secret went in gets one now.
+- **Fixed: HARDWARE › M5 SECURE CHIP said MISSING** once the seed was on a
+  blank chip (it took "the seed needs a chip" to mean the M5 one). Now only
+  the chip the seed really needs can say MISSING.
+- A chip command that fails is written to the boot log (which command, and
+  how long after the chip woke; never any data), so the next problem shows
+  exactly where.
 
 ## 0.9.6: the blank chip in the wallet
 

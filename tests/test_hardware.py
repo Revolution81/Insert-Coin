@@ -248,6 +248,9 @@ def test_blank_chip_from_setup_to_used_up(app, monkeypatch):  # noqa: F811
     assert app.visible.title == "CHIP SET UP", getattr(app.visible, "error", "")
     enter(app)
     assert chip_state(app) == "in_use" and app.hw["chip"]["blank_chip"]
+    from ui.hardware_flow import _chip_row
+    assert _chip_row(app, True) == ("NONE", "grey")     # not "MISSING": the seed needs the other one
+    assert _chip_row(app, False)[1] == "gold"
     assert app.signer.chip_tries() == {"wrong": 0, "left": L.TRY_LIMIT, "ended": False}
 
     app.lock(full=True)                              # a wrong PIN, then the right one
