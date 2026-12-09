@@ -2,6 +2,20 @@
 
 Newest first. Version numbers follow `core/version.py`; every release is signed (see `tools/release.py`).
 
+## 0.9.16: TAPSIGNER as its own wallet
+
+- **Found 9 Dec on the device with 0.9.15: USE AS ITS OWN WALLET stopped
+  at "the card's signature doesn't check out".** When the card moves to
+  the wallet's path it signs its answer; the wallet checked that signature
+  only against the derived key (as Coinkite's protocol document says),
+  while Coinkite's own library checks it against the card's master key.
+  Either of the card's two keys is now accepted; the account key is still
+  checked against the card's own xpub before anything is saved.
+- The boot log says which key signed (`nfc: derive: signed by the ...
+  key`), or that neither did.
+- The 0.9.15 boot log shows the genuine check passing on the TAPSIGNER.
+- Not yet confirmed with a real card.
+
 ## 0.9.15: genuine cards show as genuine
 
 - **Found 9 Dec on the device with 0.9.14: both cards (SATSCARD and

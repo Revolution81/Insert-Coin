@@ -352,8 +352,18 @@ class Card:
         r = self.send("derive", path=list(path), nonce=nonce, **auth)
         pub = r.get("pubkey") or r.get("master_pubkey", b"")
         digest = sha256(b"OPENDIME" + before + nonce + r.get("chain_code", b""))
-        if not verify64(pub, digest, r.get("sig", b"")):
+        # Coinkite's document says the derived key signs; Coinkite's own
+        # library checks the master key. A real TAPSIGNER failed the first
+        # (9 Dec), so either of the card's two keys may sign. The account
+        # key itself is checked against the card's xpub afterwards.
+        signers = {"derived": pub, "master": r.get("master_pubkey", b"")}
+        by = next((n for n, k in signers.items()
+                   if isinstance(k, bytes) and len(k) == 33
+                   and verify64(k, digest, r.get("sig", b""))), None)
+        if by is None:
+            _note("derive: signed by neither the derived nor the master key")
             raise CardError("the card's signature doesn't check out")
+        _note(f"derive: signed by the {by} key")
         self.refresh()
         return pub
 

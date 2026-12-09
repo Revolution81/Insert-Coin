@@ -188,3 +188,34 @@ def test_certificate_headers_all_recover():
     for bad in (bytes([26]) + raw, bytes([43]) + raw, bytes([31]) + raw[:-1]):
         with pytest.raises(cktap.CardError):
             cktap.recover65(digest, bad)
+
+
+def test_derive_accepts_a_master_key_signature():
+    """Found 9 Dec: a real TAPSIGNER's derive reply didn't check against the
+    derived key (what Coinkite's document says); Coinkite's library checks
+    the master key. Either is accepted; anything else isn't."""
+    from core import cktap
+
+    class MasterSigns(cktap.SimTapsigner):
+        def c_derive(self, req):
+            r = super().c_derive(req)
+            k = self.root.derive(self.path)
+            msg = b"OPENDIME" + self.nonce + req["nonce"] + k.chain_code
+            r["sig"] = self._sign(self.root.key.secret, cktap.sha256(msg))
+            return r
+
+    class Liar(cktap.SimTapsigner):
+        def c_derive(self, req):
+            r = super().c_derive(req)
+            r["sig"] = bytes(64)
+            return r
+
+    for cls, ok in ((cktap.SimTapsigner, True), (MasterSigns, True), (Liar, False)):
+        card = cls()
+        c = cktap.Card(card.transmit)
+        c.select()
+        if ok:
+            assert c.single_key(card.cvc.decode(), "bitcoin")["xpub"]
+        else:
+            with pytest.raises(cktap.CardError, match="signature"):
+                c.single_key(card.cvc.decode(), "bitcoin")
