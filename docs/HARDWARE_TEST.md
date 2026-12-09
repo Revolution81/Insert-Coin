@@ -190,7 +190,9 @@ Unit; the blank chip can stay on the header) and once with the **NFC Cap**
 (on the back; not with the blank chip, they share the header).
 With insert-coin-debug.txt on the card, the boot log's `nfc:` lines say how
 far each tap got: `no card`, `card answered`, `selected`, `ISO-DEP`, or
-`failed: ...`.
+`failed: ...`. After the tap, leave the device on for two minutes before
+switching off: the boot log is rewritten once a minute and starts over on
+the next start, so a log saved after a restart won't have the tap.
 
 **SATSCARD** (mainnet card: the wallet must be on Bitcoin, or it says
 CARD IS FOR MAINNET)

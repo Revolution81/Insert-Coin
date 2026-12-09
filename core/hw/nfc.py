@@ -276,6 +276,12 @@ class ST25R3916:
         self.vdd_5v = vdd_5v
         self.i2c = i2c
         self.field = False
+        # Extra wall-clock time on top of the chip's own timer. Over the
+        # Unit's I2C relay one register read is a few ms, so a host-side
+        # deadline equal to the chip's could pass between two reads while a
+        # frame was still arriving (0.9.12: "garbled answer" on a good tap).
+        # The chip's no-response timer still ends a silent wait early.
+        self.slack_ms = 250 if i2c else 20
 
     # register access ---------------------------------------------------
     def read(self, reg: int, n: int = 1) -> bytes:
@@ -300,11 +306,15 @@ class ST25R3916:
         return int.from_bytes(self.read(REG_IRQ_MAIN, 4), "big")
 
     def wait(self, mask: int, timeout_ms: float) -> int:
-        end = time.monotonic() + timeout_ms / 1000
+        """Collect interrupts until one in `mask` (or the chip's own
+        no-response timer) fires, or timeout_ms + slack_ms pass. Always reads
+        once more after the deadline, so a slow bus can't miss the end."""
+        end = time.monotonic() + (timeout_ms + self.slack_ms) / 1000
         seen = 0
         while True:
+            late = time.monotonic() > end
             seen |= self.irqs()
-            if seen & mask or time.monotonic() > end:
+            if seen & (mask | I_NRE) or late:
                 return seen if seen & mask else seen | I_NRE
 
     def fifo_count(self) -> tuple[int, int]:
@@ -421,14 +431,20 @@ class ST25R3916:
         if irq & I_COL:
             raise NFCError("more than one card in the field")
         if not irq & I_RXE:
-            if irq & I_RXS:                             # started: give the FIFO a moment
+            if irq & I_RXS:                             # started, never ended
+                # the end may be a read away: look once more before giving up
+                irq |= self.wait(I_RXE, self.slack_ms)
+            if not irq & I_RXE:
+                if irq & I_ERRORS:
+                    raise NFCError("garbled answer")
+                if not irq & I_RXS:
+                    raise NFCError("no answer")
+                # as M5Stack's library: a start without an end, read what came
                 end = time.monotonic() + timeout_ms / 1000
                 while self.fifo_count()[0] < want and time.monotonic() < end:
                     pass
-            else:
-                raise NFCError("no answer")
-        if irq & I_ERRORS and not irq & I_RXE:
-            raise NFCError("garbled answer")
+        # An error flag together with the end of the frame: read it anyway,
+        # the CRC check decides (as M5Stack's library)
         n, _ = self.fifo_count()
         return self.fifo_read(n)
 
@@ -503,6 +519,8 @@ class ST25R3916:
 
 # ---------------------------------------------------------------- ISO-DEP
 FSC_TABLE = [16, 24, 32, 40, 48, 64, 96, 128, 256]
+FSDI = 5                                           # we take frames of up to 64 bytes
+RETRIES = 2                                        # R(NAK)s per block before giving up
 
 
 class IsoDep:
@@ -516,7 +534,17 @@ class IsoDep:
         self.fwt_ms = 77
 
     def rats(self) -> bytes:
-        ats = self.tx(bytes([0xE0, 0x80]), 10)        # FSD 256, CID 0
+        # FSD 64, CID 0: as M5Stack's library. The card chains longer answers
+        # into 64-byte frames, each short enough to read whole over the relay
+        # (0.9.12 asked for 256-byte frames)
+        ats = None
+        for attempt in range(2):                       # a lost RATS may be sent again
+            try:
+                ats = self.tx(bytes([0xE0, FSDI << 4]), 10)
+                break
+            except NFCError:
+                if attempt:
+                    raise
         if not ats or ats[0] != len(ats):
             raise NFCError("bad ATS")
         t0 = ats[1] if len(ats) > 1 else 0x02
@@ -549,13 +577,39 @@ class IsoDep:
             resp = self._send(bytes([0xA2 | self.bn]))     # R(ACK): next part
             self.bn ^= 1
 
+    def _tx(self, frame: bytes, timeout_ms: float) -> bytes:
+        """One block; a lost or damaged answer is asked for again with
+        R(NAK) (ISO 14443-4 rule 4), up to RETRIES times."""
+        try:
+            return self.tx(frame, timeout_ms)
+        except NFCError as e:
+            if "more than one card" in str(e):
+                raise
+            err = e
+        for _ in range(RETRIES):
+            try:
+                r = self.tx(bytes([0xB2 | self.bn]), timeout_ms)
+            except NFCError as e:
+                err = e
+                continue
+            if (r and r[0] & 0xF6 == 0xA2 and frame[0] & 0xF2 == 0x02
+                    and not frame[0] & 0x10):
+                # R(ACK) to our R(NAK): the card never got our block. Again.
+                try:
+                    return self.tx(frame, timeout_ms)
+                except NFCError as e:
+                    err = e
+                    continue
+            return r
+        raise err
+
     def _send(self, frame: bytes) -> bytes:
-        resp = self.tx(frame, self.fwt_ms)
+        resp = self._tx(frame, self.fwt_ms)
         for _ in range(60):                            # S(WTX): card wants more time
             if not resp or resp[0] & 0xF7 != 0xF2:
                 break
             wtxm = resp[1] & 0x3F
-            resp = self.tx(bytes([0xF2, wtxm]), self.fwt_ms * max(1, wtxm))
+            resp = self._tx(bytes([0xF2, wtxm]), self.fwt_ms * max(1, wtxm))
         if not resp:
             raise NFCError("empty block")
         return resp
@@ -581,27 +635,58 @@ class Reader:
     def __init__(self, chip: ST25R3916):
         self.chip = chip
 
+    TRIES = 3
+
     def poll(self) -> Tag | None:
-        if not self.chip.field:
-            self.chip.field_on()
-            self._log("field on")
+        """A card that answered but then failed to connect is tried again
+        with the field switched off and on (it starts over), TRIES times in
+        all, before the error is shown."""
+        for attempt in range(self.TRIES):
+            if not self.chip.field:
+                self.chip.field_on()
+                self._log("field on")
+            try:
+                return self._activate()
+            except NFCError as e:
+                self._log(f"failed (try {attempt + 1}): {e}")
+                if attempt == self.TRIES - 1 or "not a tap card" in str(e):
+                    raise
+                self.chip.field_off()
+                time.sleep(0.01)
+        return None
+
+    def _activate(self) -> Tag | None:
+        step = "waking it"
         try:
             atqa = self.chip.reqa()
             if atqa is None:
                 self._log("no card")
                 return None
             self._log(f"card answered: ATQA {atqa.hex()}")
+            step = "selecting it"
             uid, sak = self.chip.select()
             self._log(f"selected: UID {len(uid)} bytes, SAK {sak:02x}")
             if not sak & 0x20:
                 raise NFCError("that card doesn't speak ISO-DEP (not a tap card)")
+            step = "opening it"
             dep = IsoDep(self.chip.transceive)
             ats = dep.rats()
             self._log(f"ISO-DEP: ATS {len(ats)} bytes, frame {dep.fsc}, wait {dep.fwt_ms:.0f} ms")
-            return Tag(uid, dep.apdu)
+            return Tag(uid, self._logged(dep))
         except NFCError as e:
-            self._log(f"failed: {e}")
-            raise
+            if "(" in str(e) or "not a tap card" in str(e):
+                raise
+            raise NFCError(f"{e} ({step})") from e
+
+    def _logged(self, dep):
+        """The card's APDU function, logging failures (never the data)."""
+        def apdu(data: bytes):
+            try:
+                return dep.apdu(data)
+            except NFCError as e:
+                self._log(f"exchange failed: {e}")
+                raise NFCError(f"{e} (talking to it)") from e
+        return apdu
 
     def _log(self, what: str) -> None:
         """To the boot log, each change once (no card numbers or data)."""

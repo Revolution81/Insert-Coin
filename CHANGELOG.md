@@ -2,6 +2,23 @@
 
 Newest first. Version numbers follow `core/version.py`; every release is signed (see `tools/release.py`).
 
+## 0.9.13: a good tap reads through, not "garbled"
+
+- **Fixed (found 8 Dec on the device, NFC Unit): the card was heard, then
+  CAN'T READ IT said "garbled answer" though it was held still.** Over the
+  Unit's I2C relay each register read takes a few ms, and the wallet gave
+  up waiting for the end of a frame on the same 10 ms the chip uses, so a
+  frame still arriving looked broken. The chip's own timer now decides
+  when nobody answered; the wallet just waits long enough to see it.
+- Frames from the card are now at most 64 bytes (M5Stack's default; the
+  card splits longer answers), and a damaged frame is asked for again
+  (ISO 14443-4 R(NAK)) instead of shown as an error. A card that fails to
+  connect is tried three times, field off and on between, before any
+  message; the first exchange gets one more go too.
+- The message now says at which step it failed (waking it, selecting it,
+  opening it, talking to it).
+- Not yet confirmed with a real card.
+
 ## 0.9.12: the NFC reader hears cards
 
 - **Fixed (found 8 Dec on the device, Cap and Unit alike): both readers

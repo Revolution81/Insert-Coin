@@ -102,7 +102,18 @@ class TapScreen(Screen):
         session = Session(app.nfc, tag)
 
         def read():
-            session.card.select()
+            try:
+                session.card.select()
+            except NFCError:
+                # one more go from the start (field off and on), still held
+                session.reader.stop()
+                time.sleep(0.05)
+                tag2 = session.reader.poll()
+                if tag2 is None:
+                    raise
+                session.tag = tag2
+                session.card = cktap.Card(tag2.transmit)
+                session.card.select()
             return session
 
         def got(app, s):

@@ -496,3 +496,124 @@ def test_reader_setup_opens_the_receiver_in_time():
     chip.field_on()
     assert [nfc.CMD_INITIAL_FIELD_ON] in bus.sent
     assert bus.regs[nfc.REG_OPCTRL] & (nfc.TX_EN | nfc.RX_EN) == nfc.TX_EN | nfc.RX_EN
+
+
+class SlowIrqChip:
+    """Just enough ST25R3916 for _receive: each IRQ read takes `cost` ms (the
+    Unit's I2C relay) and hands out a scripted interrupt word per read."""
+
+    def __init__(self, script, fifo=b"\x01\x02\x03", cost_ms=6, i2c=True):
+        from core.hw import nfc
+        self.chip = nfc.ST25R3916(None, i2c=i2c)
+        self.script, self.fifo, self.cost = list(script), fifo, cost_ms / 1000
+        self.chip.irqs = self._irqs
+        self.chip.fifo_count = lambda: (len(self.fifo), 0)
+        self.chip.fifo_read = lambda n: self.fifo[:n]
+
+    def _irqs(self):
+        import time as _t
+        _t.sleep(self.cost)
+        return self.script.pop(0) if self.script else 0
+
+
+def test_slow_bus_still_waits_for_the_end_of_the_frame():
+    """0.9.12 on the NFC Unit: a frame start and a framing flag were seen, the
+    host's 10 ms ran out between two slow relay reads, and a good tap showed
+    "garbled answer". The end of the frame must still be waited for."""
+    from core.hw import nfc
+    rx = [0, nfc.I_RXS | nfc.I_ERRORS & (0x20 << 8), 0, nfc.I_RXE]
+    f = SlowIrqChip(rx, cost_ms=6)
+    assert f.chip._receive(10, 3) == b"\x01\x02\x03"
+
+
+def test_error_without_an_end_is_garbled_and_no_answer_is_quick():
+    from core.hw import nfc
+    import time as _t
+    f = SlowIrqChip([nfc.I_RXS | (0x10 << 8)], cost_ms=1)
+    with pytest.raises(nfc.NFCError, match="garbled"):
+        f.chip._receive(5)
+    f = SlowIrqChip([nfc.I_NRE], cost_ms=1)                    # chip's timer: nobody there
+    t0 = _t.monotonic()
+    with pytest.raises(nfc.NFCError, match="no answer"):
+        f.chip._receive(5)
+    assert _t.monotonic() - t0 < 0.1                          # didn't sit out the slack
+
+
+def test_error_with_the_end_lets_the_crc_decide():
+    from core.hw import nfc
+    good = b"\x0a\x0b"
+    f = SlowIrqChip([0, nfc.I_RXE | (0x80 << 8)], fifo=good + nfc.crc_a(good), cost_ms=0)
+    f.chip.write = lambda *a: None
+    f.chip.modify = lambda *a: None
+    f.chip.cmd = lambda *a: None
+    f.chip.fifo_load = lambda d: None
+    assert f.chip.transceive(b"\x02", 10) == good
+
+
+def test_isodep_asks_again_for_a_lost_answer():
+    """A damaged block is asked for again with R(NAK), not shown as an error."""
+    from core.hw import nfc
+    picc = FakePicc(lambda apdu: b"hello" + b"\x90\x00", fsc_i=5, wtx_once=False)
+    lost = {"n": 1}
+    last = {}
+
+    def flaky(frame, timeout_ms):
+        if frame[0] & 0xF6 == 0xB2:                            # R(NAK): send the last again
+            return last["r"]
+        r = picc.transceive(frame, timeout_ms)
+        last["r"] = r
+        if frame[0] & 0xE2 == 0x02 and lost["n"]:
+            lost["n"] -= 1
+            raise nfc.NFCError("garbled answer")
+        return r
+
+    dep = nfc.IsoDep(flaky)
+    dep.rats()
+    assert dep.apdu(b"\x00\xa4") == (b"hello", 0x9000)
+
+
+def test_rats_asks_for_64_byte_frames():
+    from core.hw import nfc
+    sent = []
+    picc = FakePicc(lambda a: b"\x90\x00")
+
+    def tx(frame, t):
+        sent.append(frame)
+        return picc.transceive(frame, t)
+    nfc.IsoDep(tx).rats()
+    assert sent[0] == bytes([0xE0, 0x50])
+
+
+def test_reader_tries_again_and_says_where_it_failed():
+    from core.hw import nfc
+
+    class Chip:
+        field = False
+
+        def __init__(self, fails):
+            self.fails, self.offs = fails, 0
+
+        def field_on(self):
+            self.field = True
+
+        def field_off(self):
+            self.field = False
+            self.offs += 1
+
+        def reqa(self):
+            return b"\x04\x00"
+
+        def select(self):
+            if self.fails:
+                self.fails -= 1
+                raise nfc.NFCError("garbled answer")
+            return b"\x01\x02\x03\x04", 0x20
+
+        def transceive(self, frame, t):
+            return bytes([5, 0x75, 0x80, 0x80, 0x00])
+
+    chip = Chip(fails=2)
+    assert nfc.Reader(chip).poll() is not None and chip.offs == 2
+    chip = Chip(fails=5)
+    with pytest.raises(nfc.NFCError, match=r"garbled answer \(selecting it\)"):
+        nfc.Reader(chip).poll()
