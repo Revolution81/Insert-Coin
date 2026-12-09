@@ -77,18 +77,20 @@ def test_code_change_needs_a_backup_first():
     c.xpub("24681357")                                 # the new code works
 
 
-def test_derive_signature_is_checked():
+def test_derive_key_must_match_the_xpub():
+    """The derive signature isn't relied on (see below); a card that names a
+    different key than its xpub is refused."""
     card = cktap.SimTapsigner()
     c = tap(card)
     real = card.c_derive
 
     def lie(req):
         r = real(req)
-        r["chain_code"] = bytes(32)
+        r["pubkey"] = r["master_pubkey"]
         return r
     card.c_derive = lie
-    with pytest.raises(cktap.CardError, match="signature"):
-        c.derive(CODE, cktap.single_path("signet"))
+    with pytest.raises(cktap.CardError, match="xpub"):
+        c.single_key(CODE, "signet")
 
 
 def test_tapsigner_own_wallet_spends(tmp_path):
@@ -190,10 +192,10 @@ def test_certificate_headers_all_recover():
             cktap.recover65(digest, bad)
 
 
-def test_derive_accepts_a_master_key_signature():
-    """Found 9 Dec: a real TAPSIGNER's derive reply didn't check against the
-    derived key (what Coinkite's document says); Coinkite's library checks
-    the master key. Either is accepted; anything else isn't."""
+def test_derive_signature_is_logged_and_the_xpub_decides():
+    """Found 9 Dec: a real TAPSIGNER's derive signature matched neither the
+    derived nor the master key. Coinkite's library doesn't check it when it
+    sets the path; the wallet now notes it and relies on the xpub check."""
     from core import cktap
 
     class MasterSigns(cktap.SimTapsigner):
@@ -204,18 +206,31 @@ def test_derive_accepts_a_master_key_signature():
             r["sig"] = self._sign(self.root.key.secret, cktap.sha256(msg))
             return r
 
-    class Liar(cktap.SimTapsigner):
+    class OddSig(cktap.SimTapsigner):
         def c_derive(self, req):
             r = super().c_derive(req)
             r["sig"] = bytes(64)
             return r
 
-    for cls, ok in ((cktap.SimTapsigner, True), (MasterSigns, True), (Liar, False)):
+    class WrongXpub(cktap.SimTapsigner):
+        def c_xpub(self, req):
+            r = super().c_xpub(req)
+            if not req.get("master"):
+                from embit import bip32
+                import os
+                r["xpub"] = bip32.HDKey.from_seed(os.urandom(32)).derive(
+                    self.path).to_public().serialize()
+            return r
+
+    for cls, ok in ((cktap.SimTapsigner, True), (MasterSigns, True), (OddSig, True),
+                    (WrongXpub, False)):
         card = cls()
         c = cktap.Card(card.transmit)
         c.select()
         if ok:
             assert c.single_key(card.cvc.decode(), "bitcoin")["xpub"]
         else:
-            with pytest.raises(cktap.CardError, match="signature"):
+            with pytest.raises(cktap.CardError, match="xpub"):
                 c.single_key(card.cvc.decode(), "bitcoin")
+            with pytest.raises(cktap.CardError, match="xpub"):
+                c.cosigner_key(card.cvc.decode(), "bitcoin")

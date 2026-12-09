@@ -2,6 +2,18 @@
 
 Newest first. Version numbers follow `core/version.py`; every release is signed (see `tools/release.py`).
 
+## 0.9.17: TAPSIGNER wallet set-up doesn't hang on the path signature
+
+- **Found 9 Dec on the device with 0.9.16: the card's signature on its
+  "moved to the path" reply matched neither of its keys**, in the form
+  Coinkite's document and emulator describe. Coinkite's own library
+  doesn't check that signature when it sets the path either, and the
+  wallet's safety doesn't rest on it: the account key the card names must
+  equal its xpub (now also the right depth, and for the multisig key too),
+  and every signature the card makes when spending is verified. So a
+  mismatch is now noted in the boot log (`nfc: derive: ...`), not fatal.
+- Not yet confirmed with a real card.
+
 ## 0.9.16: TAPSIGNER as its own wallet
 
 - **Found 9 Dec on the device with 0.9.15: USE AS ITS OWN WALLET stopped

@@ -351,19 +351,33 @@ class Card:
         session, auth = self._auth("derive", cvc)
         r = self.send("derive", path=list(path), nonce=nonce, **auth)
         pub = r.get("pubkey") or r.get("master_pubkey", b"")
-        digest = sha256(b"OPENDIME" + before + nonce + r.get("chain_code", b""))
-        # Coinkite's document says the derived key signs; Coinkite's own
-        # library checks the master key. A real TAPSIGNER failed the first
-        # (9 Dec), so either of the card's two keys may sign. The account
-        # key itself is checked against the card's xpub afterwards.
-        signers = {"derived": pub, "master": r.get("master_pubkey", b"")}
-        by = next((n for n, k in signers.items()
-                   if isinstance(k, bytes) and len(k) == 33
-                   and verify64(k, digest, r.get("sig", b""))), None)
+        if not (isinstance(pub, bytes) and len(pub) == 33):
+            raise CardError("the card didn't give its key")
+        # What the card signs here isn't settled: Coinkite's document and
+        # emulator say the derived key over (nonce before, our nonce, chain
+        # code); a real TAPSIGNER (9 Dec) matched neither that nor the master
+        # key. Coinkite's own library doesn't check this signature when it
+        # sets the path, and neither does the wallet's safety rest on it: the
+        # account key is checked against the card's xpub (single_key) and
+        # every signature the card makes later is verified. So the usual
+        # forms are tried for the log, and a mismatch is noted, not fatal.
+        sig = r.get("sig", b"")
+        cc = r.get("chain_code", b"")
+        after = r.get("card_nonce", b"")
+        by = None
+        for nname, cn in (("nonce before", before), ("nonce after", after)):
+            digest = sha256(b"OPENDIME" + cn + nonce + cc)
+            for kname, k in (("derived", pub), ("master", r.get("master_pubkey", b""))):
+                if isinstance(k, bytes) and len(k) == 33 and verify64(k, digest, sig):
+                    by = f"{kname} key, {nname}"
+                    break
+            if by:
+                break
         if by is None:
-            _note("derive: signed by neither the derived nor the master key")
-            raise CardError("the card's signature doesn't check out")
-        _note(f"derive: signed by the {by} key")
+            _note("derive: signature matched no known form (not relied on; xpub checked next)")
+            self.refresh()
+            return pub
+        _note(f"derive: signed by the {by}")
         self.refresh()
         return pub
 
@@ -428,9 +442,11 @@ class Card:
         from .config import NETWORKS
         coin = NETWORKS[network][2]
         path = [48 + H, coin + H, 0 + H, 2 + H]
-        self.derive(cvc, path)
+        pub = self.derive(cvc, path)
         master = self.xpub(cvc, master=True)
         acct = self.xpub(cvc, master=False)
+        if acct.key.sec() != pub or acct.depth != len(path) or master.depth != 0:
+            raise CardError("the card's xpub doesn't match its key")
         xfp = hash160(master.key.sec())[:4].hex()
         version = EMBIT_NETS[NETWORKS[network][1]]["xpub"]
         return f"[{xfp}/48h/{coin}h/0h/2h]{acct.to_string(version=version)}"
@@ -446,7 +462,7 @@ class Card:
         pub = self.derive(cvc, path)
         master = self.xpub(cvc, master=True)
         acct = self.xpub(cvc, master=False)
-        if acct.key.sec() != pub:
+        if acct.key.sec() != pub or acct.depth != len(path) or master.depth != 0:
             raise CardError("the card's xpub doesn't match its key")
         xfp = hash160(master.key.sec())[:4].hex()
         version = EMBIT_NETS[NETWORKS[network][1]]["xpub"]
