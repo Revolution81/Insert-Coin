@@ -31,12 +31,19 @@ def test_cbor_roundtrip_and_strictness():
     v = {"cmd": "sign", "digest": b"\x01" * 32, "subpath": [0, 5], "n": -3, "ok": True,
          "none": None, "path": [0x8000002C]}
     assert cbor.decode(cbor.encode(v)) == v
-    for bad in (b"\x5f\x41a\xff",            # indefinite bytes
+    # indefinite lengths, as a real TAPSIGNER's first reply had (9 Dec)
+    assert cbor.decode(b"\x5f\x41a\xff") == b"a"
+    assert cbor.decode(bytes.fromhex("bf6161 9f0102ff 6162 f5 ff".replace(" ", ""))) == \
+        {"a": [1, 2], "b": True}
+    for bad in (b"\x81\xff",                 # break inside a definite array
+                b"\xbf\x61a\xff",             # map with a key and no value
+                b"\x9f" * 20 + b"\xff",       # too deep
+                b"\x9f\x01",                  # never ends
                 cbor.encode(1) + b"\x00",     # trailing
                 b"\x81" * 20 + b"\x00",       # too deep
                 b"\x5a\xff\xff\xff\xff",      # truncated
                 b"\x63\xff\xfe\xfd"):         # bad UTF-8
-        with pytest.raises(cbor.CBORError):
+        with pytest.raises(cbor.CBORError, match="byte"):
             cbor.decode(bad)
 
 

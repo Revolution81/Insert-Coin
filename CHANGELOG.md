@@ -2,6 +2,20 @@
 
 Newest first. Version numbers follow `core/version.py`; every release is signed (see `tools/release.py`).
 
+## 0.9.14: the card's first reply is understood
+
+- **Found 9 Dec on the device with 0.9.13: the NFC Unit now connects to
+  the card every time** (the boot log shows it answering, selected and
+  opened on each tap), but CAN'T READ IT said "garbled reply: indefinite
+  lengths not supported". The card's first reply uses a form of CBOR our
+  strict reader refused (a list or text whose end is marked instead of
+  counted). That form is now read, still with the same size and depth
+  limits.
+- If a reply still can't be read, the message says at which byte, and the
+  boot log gets a line per exchange (`nfc: reply: N bytes, sw 9000,
+  frames, resent`): sizes and counts only, never the card's data.
+- Not yet confirmed with a real card.
+
 ## 0.9.13: a good tap reads through, not "garbled"
 
 - **Fixed (found 8 Dec on the device, NFC Unit): the card was heard, then

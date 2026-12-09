@@ -532,6 +532,7 @@ class IsoDep:
         self.bn = 0
         self.fsc = 32
         self.fwt_ms = 77
+        self.frames = self.resends = 0                 # for the log: the last exchange
 
     def rats(self) -> bytes:
         # FSD 64, CID 0: as M5Stack's library. The card chains longer answers
@@ -557,6 +558,7 @@ class IsoDep:
         return ats
 
     def exchange(self, inf: bytes) -> bytes:
+        self.frames = self.resends = 0
         room = self.fsc - 3                            # PCB + CRC
         chunks = [inf[i:i + room] for i in range(0, len(inf), room)] or [b""]
         for k, chunk in enumerate(chunks):
@@ -587,6 +589,7 @@ class IsoDep:
                 raise
             err = e
         for _ in range(RETRIES):
+            self.resends += 1
             try:
                 r = self.tx(bytes([0xB2 | self.bn]), timeout_ms)
             except NFCError as e:
@@ -604,6 +607,7 @@ class IsoDep:
         raise err
 
     def _send(self, frame: bytes) -> bytes:
+        self.frames += 1
         resp = self._tx(frame, self.fwt_ms)
         for _ in range(60):                            # S(WTX): card wants more time
             if not resp or resp[0] & 0xF7 != 0xF2:
@@ -682,10 +686,13 @@ class Reader:
         """The card's APDU function, logging failures (never the data)."""
         def apdu(data: bytes):
             try:
-                return dep.apdu(data)
+                r, sw = dep.apdu(data)
             except NFCError as e:
                 self._log(f"exchange failed: {e}")
                 raise NFCError(f"{e} (talking to it)") from e
+            self._log(f"reply: {len(r)} bytes, sw {sw:04x}, {dep.frames} frames, "
+                      f"{dep.resends} resent")
+            return r, sw
         return apdu
 
     def _log(self, what: str) -> None:
