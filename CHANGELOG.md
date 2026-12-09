@@ -2,6 +2,19 @@
 
 Newest first. Version numbers follow `core/version.py`; every release is signed (see `tools/release.py`).
 
+## 0.9.15: genuine cards show as genuine
+
+- **Found 9 Dec on the device with 0.9.14: both cards (SATSCARD and
+  TAPSIGNER) now read and work, but each said "not verified as genuine".**
+  The factory certificates on real cards use the signature header for a
+  compressed key (31-34); the wallet only accepted 27-30 and 39-42, so the
+  chain back to Coinkite's factory key couldn't be followed. It now reads
+  the header the same way Coinkite's own library does. The factory key
+  itself and the rest of the check are unchanged: a card still has to
+  prove it holds its key, and its certificates must lead to Coinkite.
+- If a check fails, the boot log says which part (`nfc: genuine: ...`).
+- Not yet confirmed with a real card.
+
 ## 0.9.14: the card's first reply is understood
 
 - **Found 9 Dec on the device with 0.9.13: the NFC Unit now connects to

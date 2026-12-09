@@ -168,3 +168,23 @@ def test_opened_slot_key_must_match_its_address():
     card.c_dump = lie
     with pytest.raises(cktap.CardError, match="doesn't match"):
         c.opened_key(CODE, 0, NETWORKS["test"])
+
+
+def test_certificate_headers_all_recover():
+    """Found 9 Dec: real cards sign certificates with headers 31-34
+    (compressed key). Every header family must recover the same key, as
+    Coinkite's library ((header - 27) & 3)."""
+    import os
+    from embit import ec
+    from embit.util import secp256k1
+    from core import cktap
+    priv = os.urandom(32)
+    pub = ec.PrivateKey(priv).get_public_key().sec()
+    digest = cktap.sha256(b"subject")
+    rs = secp256k1.ecdsa_sign_recoverable(digest, priv)
+    raw, rec = secp256k1.ecdsa_recoverable_signature_serialize_compact(rs)
+    for base in (27, 31, 35, 39):
+        assert cktap.recover65(digest, bytes([base + rec]) + raw) == pub
+    for bad in (bytes([26]) + raw, bytes([43]) + raw, bytes([31]) + raw[:-1]):
+        with pytest.raises(cktap.CardError):
+            cktap.recover65(digest, bad)

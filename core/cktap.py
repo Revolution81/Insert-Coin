@@ -130,12 +130,24 @@ def verify64(pub33: bytes, digest: bytes, sig64: bytes) -> bool:
         return False
 
 
+def _note(what: str) -> None:
+    """To the boot log: what failed, never keys or card data."""
+    import sys
+    print(f"nfc: {what}", file=sys.stderr, flush=True)
+
+
 def recover65(digest: bytes, sig65: bytes) -> bytes:
-    """Public key from a 65-byte recoverable signature (BIP137-style header)."""
-    h = sig65[0]
-    rec = h - 39 if 39 <= h <= 42 else h - 27 if 27 <= h <= 30 else -1
-    if rec < 0:
+    """Public key from a 65-byte recoverable signature. The header is
+    27 + recovery id, plus 4 for a compressed key, 8/12 for BIP137 SegWit:
+    as Coinkite's own library, the id is (header - 27) & 3. 0.9.14 took only
+    27-30 and 39-42, and real cards' certificates (31-34) failed, so every
+    card showed "not verified" (found 9 Dec)."""
+    if len(sig65) != 65:
         raise CardError("bad certificate signature")
+    h = sig65[0]
+    if not 27 <= h <= 42:
+        raise CardError("bad certificate signature")
+    rec = (h - 27) & 3
     rs = secp256k1.ecdsa_recoverable_signature_parse_compact(sig65[1:], rec)
     return secp256k1.ec_pubkey_serialize(secp256k1.ecdsa_recover(rs, digest))
 
@@ -227,12 +239,16 @@ class Card:
         if self.kind == "satscard" and self.slot_pubkey:
             candidates.append(sha256(base + self.slot_pubkey))
         if not any(verify64(self.pubkey, d, chk.get("auth_sig", b"")) for d in candidates):
+            _note("genuine: the card's own signature didn't check")
             return False
         chain = self.send("certs").get("cert_chain", [])
         pub = self.pubkey
         for sig in chain[:8]:
             pub = recover65(sha256(pub), sig)
-        return bool(chain) and pub == root
+        if not chain or pub != root:
+            _note(f"genuine: {len(chain)} certificates, chain doesn't end at the factory key")
+            return False
+        return True
 
     # ---------------------------------------------------------- SATSCARD
     slot_pubkey: bytes = b""
@@ -470,7 +486,7 @@ class SimCard:
     def _cert(signer_priv: bytes, subject_pub: bytes) -> bytes:
         rs = secp256k1.ecdsa_sign_recoverable(sha256(subject_pub), signer_priv)
         raw, rec = secp256k1.ecdsa_recoverable_signature_serialize_compact(rs)
-        return bytes([39 + rec]) + raw
+        return bytes([31 + rec]) + raw              # compressed-key header, as real cards
 
     def _sign(self, priv: bytes, digest: bytes) -> bytes:
         sig = secp256k1.ecdsa_sign(digest, priv)
