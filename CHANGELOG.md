@@ -2,6 +2,18 @@
 
 Newest first. Version numbers follow `core/version.py`; every release is signed (see `tools/release.py`).
 
+## 0.9.18: SATSCARD's next slot can be set up
+
+- **Found 9 Dec on the device: after sweeping slot 1, the card showed "Slot
+  2 of 10: UNUSED" with only OPENED SLOTS and DONE, no way to get a new
+  address.** A real card moves to the next slot by itself when one is
+  opened (Coinkite's protocol: "The active slot number increases by one");
+  the wallet offered setup only while the card stayed on the opened slot,
+  which is how the simulated card behaved. Now an unused slot shows SET UP
+  THIS SLOT, and the simulated card moves on the same way as a real one.
+- The card's last slot, once opened, says "All slots used."
+- Not yet confirmed with a real card.
+
 ## 0.9.17: TAPSIGNER wallet set-up doesn't hang on the path signature
 
 - **Found 9 Dec on the device with 0.9.16: the card's signature on its

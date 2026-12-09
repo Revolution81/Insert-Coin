@@ -201,7 +201,7 @@ CARD IS FOR MAINNET)
 - [ ] Deposit a small amount; Online, the balance shows.
 - [ ] SWEEP TO WALLET: arrives in the open wallet; the slot now says OPENED.
 - [ ] OPENED SLOTS lists it, EMPTY once the sweep confirms.
-- [ ] SET UP NEXT SLOT: slot 2, a new address.
+- [ ] After the sweep, tap again: "Slot 2 of 10: UNUSED". SET UP THIS SLOT: slot 2 gets a new address.
 
 **TAPSIGNER** (if it's new, it says NOT SET UP YET)
 - [ ] New card: SET UP CARD, then BACK UP right away. From a PC, the file

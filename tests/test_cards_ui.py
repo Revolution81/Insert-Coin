@@ -252,3 +252,29 @@ def test_tap_screen_says_where_to_hold_the_card(app):  # noqa: F811
     assert _where(app) == "on the NFC Unit"
     press(app, "KEY_T")
     app.render(0)
+
+
+def test_satscard_after_a_sweep_offers_the_next_slot(app):  # noqa: F811
+    """Found 9 Dec on a real card: after a sweep the card itself moves to
+    slot 2, still unused; the menu showed only OPENED SLOTS and DONE. It
+    must offer SET UP THIS SLOT, and that must give slot 2 an address."""
+    create_wallet(app)
+    card = cktap.SimSatscard()
+    c = cktap.Card(card.transmit)
+    c.select()
+    c.unseal(CODE)
+    card.selected = False
+    reader = with_card(app, card)
+    tap_menu(app, reader)
+    text = " ".join(app.visible.info)
+    assert "Slot 2 of 10: UNUSED" in text and "SET UP THIS SLOT" in text
+    assert names(app) == ["SET UP THIS SLOT", "OPENED SLOTS", "DONE"]
+    app.render(0)
+    pick(app, "SET UP THIS SLOT")
+    code(app)
+    assert app.visible.title == "NEXT SLOT READY", getattr(app.visible, "lines", "")
+    assert card.cur == 1 and card.slots[1]["state"] == "sealed"
+    enter(app)
+    tap_menu(app, reader)
+    text = " ".join(app.visible.info)
+    assert "Slot 2 of 10: SEALED" in text and "SWEEP TO WALLET" in names(app)

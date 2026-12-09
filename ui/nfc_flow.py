@@ -3,7 +3,7 @@ Tap cards over NFC (the Cap CC1101 & NFC): T on the home screen.
 
 SATSCARD   see the current slot's address and balance, check the card is
            genuine, SWEEP its coins into the open wallet (unseals the slot:
-           permanent), then SET UP NEXT SLOT. OPENED SLOTS lists the slots
+           permanent; the card moves to the next slot), then SET UP THIS SLOT. OPENED SLOTS lists the slots
            opened before (here or in another app) and sweeps what's left.
 TAPSIGNER  SET UP CARD (a new card picks its key), BACK UP CARD (its
            encrypted backup to the microSD card) and CHECK BACKUP, CHANGE
@@ -244,6 +244,10 @@ def satscard_menu(app, s: Session):
             lines.append("Go Online to see the balance")
         if wrong_net:
             lines.append("CARD IS FOR " + ("TESTNET" if info["testnet"] else "MAINNET"))
+        if info["state"] == "unused":
+            lines.append("No address yet: SET UP THIS SLOT.")
+        elif info["state"] == "unsealed" and info["slot"] + 1 >= info["total"]:
+            lines.append("All slots used.")
         items = []
         if info["addr"]:
             items.append(("SHOW ADDRESS", lambda app: app.push(AnimatedQRScreen(
@@ -251,8 +255,11 @@ def satscard_menu(app, s: Session):
                                              "check it in a block", "explorer."]))))
             if not wrong_net:
                 items.append(("SWEEP TO WALLET", lambda app: sweep(app, s, info), "", "gold"))
-        if info["state"] == "unsealed" and info["slot"] + 1 < info["total"]:
-            items.append(("SET UP NEXT SLOT", lambda app: next_slot(app, s)))
+        # A real card moves to the next (unused) slot by itself when one is
+        # opened (protocol: "The active slot number increases by one");
+        # 0.9.17 offered setup only on an opened slot, so it never showed.
+        if info["state"] == "unused":
+            items.append(("SET UP THIS SLOT", lambda app: next_slot(app, s), "", "gold"))
         if info["slot"] > 0 or info["state"] == "unsealed":
             items.append(("OPENED SLOTS", lambda app: opened_slots(app, s)))
         items.append(("DONE", lambda app: app.pop()))

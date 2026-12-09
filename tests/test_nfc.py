@@ -147,8 +147,11 @@ def test_satscard_protocol():
     key = c.unseal("123456")
     from embit.script import p2wpkh
     assert p2wpkh(key.get_public_key()).address(TEST) == addr
-    assert c.slot_used() == "unsealed"
-    assert c.new_slot("123456") == 1 and c.address(TEST) != addr
+    # as a real card (9 Dec): opening moves the card to the next slot, unused
+    assert c.slot() == (1, 10) and c.slot_used() == "unused"
+    assert c.dump(0)["state"] == "unsealed"
+    assert c.new_slot("123456") == 1 and c.slot_used() == "sealed"
+    assert c.address(TEST) != addr
 
 
 def test_cvc_never_sent_in_clear_and_rate_limit():

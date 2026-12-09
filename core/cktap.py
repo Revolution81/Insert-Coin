@@ -633,7 +633,12 @@ class SimSatscard(SimCard):
             raise _Err("bad slot", 400)
         sl = self.slots[self.cur]
         sl["state"] = "unsealed"
-        return {"slot": self.cur, "privkey": _xor(sl["priv"], session), "pubkey": sl["pub"],
+        n = self.cur
+        # as real cards (protocol: "The active slot number increases by one
+        # and ... points at the next unused slot"); no key is picked yet
+        if self.cur + 1 < len(self.slots):
+            self.cur += 1
+        return {"slot": n, "privkey": _xor(sl["priv"], session), "pubkey": sl["pub"],
                 "master_pk": sl["master"], "chain_code": sl["cc"]}
 
     def c_dump(self, req):
@@ -656,11 +661,10 @@ class SimSatscard(SimCard):
 
     def c_new(self, req):
         self._check_auth(req, "new")
-        if self.slots[self.cur]["state"] != "unsealed":
-            raise _Err("current slot still sealed", 403)
-        if self.cur + 1 >= len(self.slots):
-            raise _Err("no slots left", 406)
-        self.cur += 1
+        if req.get("slot", 0) != self.cur:
+            raise _Err("slot must be the active one", 400)
+        if self.slots[self.cur]["state"] != "unused":
+            raise _Err("current slot isn't free", 403)
         self._setup(req.get("chain_code") or os.urandom(32))
         return {"slot": self.cur}
 
