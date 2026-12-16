@@ -81,6 +81,16 @@ VENTS_DEVICE = [(54.4, 13.1, 15.8), (29.9, 13.1, 15.8)]
 VENT_W = 0.8
 VENTS = [(56.27 - x, y0 - 5.98, y1 - 5.98) for (x, y0, y1) in VENTS_DEVICE]   # board frame
 CHANNEL_H = 1.0           # channel height under the floor (floor stays 1.5 thick there)
+# Header press: a flat pad under the lid that bears on the tips of the 14
+# header pins. Plugging the case into the device pushes the header up; with
+# only the two tubes (at the far end of the board) the board tipped up at
+# the header and the lid sat crooked (16 Dec). The pad holds the header
+# itself down, right where the push comes from.
+PIN_TIP = 0.94            # pin tips above the board face: 2.54 short side - 1.6 board
+                          # MEASURE yours: if a tip stands higher (a pin not fully
+                          # seated, a solder blob), raise this or file the tip down
+HEADER_PRELOAD = 0.12     # how far the pad reaches past the tips
+PRESS_PAD = (5.4, 1.45, 23.0, 6.3)   # x0, y0, x1, y1: over both rows of pins
 TUBE_PRELOAD = 0.12       # press tubes reach this far past the board face: the lid
                           # squeezes the board onto the floor (0 let it rattle)
 # Grip ridges on the tray's left and right faces (where you pinch it to pull
@@ -200,6 +210,9 @@ def lid():
                 .extrude(Z_TOP - Z_FRONT + TUBE_PRELOAD)
                 .translate((0, 0, Z_FRONT - TUBE_PRELOAD)))
         part = part.union(tube)
+    # the header press pad
+    x0, y0, x1, y1 = PRESS_PAD
+    part = part.union(box(x0, y0, x1, y1, Z_FRONT + PIN_TIP - HEADER_PRELOAD, Z_TOP + 0.01))
     # markings on top: the arrow points at the keyboard (the screen side)
     top = cq.Workplane("XY").workplane(offset=H_TOTAL)
     # big and deep enough to survive being the first layer on the plate

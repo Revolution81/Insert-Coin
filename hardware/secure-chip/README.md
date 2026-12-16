@@ -147,6 +147,14 @@ Two printed parts, 27.3 x 18.6 mm and 7.7 mm tall on the device.
   pegs or header opening bind, sand lightly or set the values back in
   `gen_case.py`. Built boards use R1/R2 anywhere from 4.7 to 10 kΩ (the
   first one: 5.6 kΩ).
+- **Header press pad (16 Dec):** plugging the case in pushed the header
+  up, and with only the two tubes at the far end the board tipped and the
+  lid sat crooked. The lid now has a flat pad over both rows of pins that
+  bears on their tips (0.12 mm squeeze), so the header is held down where
+  the push comes from. It assumes the tips stand 0.94 mm above the board
+  (the header's 2.54 mm short side): if the lid won't click shut, a tip is
+  higher; file it down or set `PIN_TIP` in `gen_case.py`. Only the lid
+  changed; a printed v2 tray still fits.
 - The footprint stays 0.3 mm clear of the microSD slot, so the card can
   still go in and out with the chip fitted.
   Two of the top edge's eight vent slots sit under the tray (one from each

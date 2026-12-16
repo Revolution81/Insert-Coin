@@ -39,8 +39,8 @@ parts = {
 solids = {k: box(x, y, w, h, F, F + t) for k, (x, y, w, h, t) in parts.items()}
 pins = [(6.61 + 2.54 * i, y) for i in range(7) for y in (2.6, 5.14)]
 pin_ends = None
-for (x, y) in pins:      # solder side: pin + fillet, trimmed to 2.0 above the board
-    s = cyl(x, y, 1.0, F, F + 2.0)
+for (x, y) in pins:      # solder side: pin + fillet, tip PIN_TIP above the board
+    s = cyl(x, y, 1.0, F, F + G.PIN_TIP)
     pin_ends = s if pin_ends is None else pin_ends.union(s)
 solids["header pin ends"] = pin_ends
 x0, y0, x1, y1 = G.HEADER_BODY
@@ -105,7 +105,14 @@ for side, y0, y1 in G.TABS:
 outside = vol(lid.cut(hook_zone), tray)
 check("lid clear of the tray when closed, except the snap hooks", outside < 1e-3, f"{outside:.4f} mm3")
 check("snap hooks press on the windows' top edges (pull the lid down)", 1e-4 < ov < 0.2, f"{ov:.4f} mm3")
+pad_zone = G.box(*G.PRESS_PAD, F + G.PIN_TIP - G.HEADER_PRELOAD - 0.01, F + G.PIN_TIP + 0.01)
+press = vol(lid, pin_ends)
+check(f"header press pad bears on all 14 pin tips ({G.HEADER_PRELOAD} mm)",
+      all(vol(lid, cyl(x, y, 0.6, F, F + G.PIN_TIP)) > 0.01 for (x, y) in pins), f"{press:.3f} mm3")
 for k, s in solids.items():
+    if k == "header pin ends":
+        check("lid on the pin ends only through the press pad", vol(lid.cut(pad_zone), s) < 1e-3)
+        continue
     check(f"lid clear of {k}", vol(lid, s) < 1e-3)
     check(f"tray clear of {k}", vol(tray, s) < 1e-3)
 
