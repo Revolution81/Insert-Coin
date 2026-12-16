@@ -87,7 +87,14 @@ check("tray clear of the board", vol(tray, board) < 1e-3, f"{vol(tray, board):.4
 check("tray clear of the header body", vol(tray, header_body) < 1e-3)
 check("tray clear of the device (pegs fit the LEGO holes)", vol(tray, device) < 1e-3,
       f"{vol(tray, device):.4f} mm3")
-check("lid clear of the board", vol(lid, board) < 1e-3, f"{vol(lid, board):.4f} mm3")
+tubes_zone = None
+for (x, y) in G.PEGS:
+    z = cyl(x, y, 2 * G.TUBE_OUT + 0.01, G.Z_FRONT - G.TUBE_PRELOAD - 0.01, G.Z_FRONT + 0.01)
+    tubes_zone = z if tubes_zone is None else tubes_zone.union(z)
+squeeze = vol(lid, board)
+check("lid clear of the board, except the press tubes' squeeze", vol(lid.cut(tubes_zone), board) < 1e-3,
+      f"{vol(lid.cut(tubes_zone), board):.4f} mm3")
+check(f"press tubes squeeze the board by {G.TUBE_PRELOAD} mm", squeeze > 0.1, f"{squeeze:.3f} mm3")
 ov = vol(lid, tray)          # only the snap hooks may touch: they press the window's top edge
 hook_zone = None
 for side, y0, y1 in G.TABS:

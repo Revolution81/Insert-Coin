@@ -46,10 +46,11 @@ PEG_HOLE = _from_board("PEG_HOLE")
 HEADER_BODY_H = 2.5       # male header's plastic body height = floor thickness
 BOARD_T = 1.6             # PCB thickness
 PARTS_CLEAR = 2.4         # room above the board: SOIC 1.75 + header pin ends trimmed to <= 2
-GAP = 0.3                 # board edge to wall, all round
+GAP = 0.15                # board edge to wall, all round (0.3 on test print 3:
+                          # the board could shift; 15 Dec)
 WALL = 1.2                # tray wall
 ROOF = 1.2                # lid roof
-LID_GAP = 0.15            # lid's locating ribs to the wall, per side
+LID_GAP = 0.08            # lid's locating ribs to the wall, per side (0.15: loose)
 RIB = 0.6                 # locating rib thickness (front and back edges only)
 RIB_DROP = 1.0            # how far the ribs reach down from the roof
 # The snap: two tabs hang from the lid's left and right edges, down past the
@@ -62,15 +63,17 @@ RIB_DROP = 1.0            # how far the ribs reach down from the roof
 # comes apart and clicks back as often as you like.
 TAB_T = 0.7               # tab thickness
 TAB_CLR = 0.1             # tab to wall
-SNAP = 0.35               # bead height: 0.25 mm of it reaches past the wall face
+SNAP = 0.45               # bead height: 0.35 mm of it reaches past the wall face
+                          # (0.35 on test print 3: the lid came off too easily)
 BEAD_Z = (3.0, 3.35, 3.75, 3.85)   # bead: 45-degree lead-in, flat, steep hook (z)
-WINDOW_TOP = 3.8          # the hook's ramp meets this edge: a small pull-down
+WINDOW_TOP = 3.78         # the hook's ramp meets this edge: a small pull-down
 PEG_DOWN = 4.0            # peg depth into the device's LEGO hole (8 deep)
 PEG_D_DOWN = 4.75         # LEGO hole is 4.8: snug; sand or scale if too tight
-PEG_D_UP = 4.6            # through the board's 5.0 hole
+PEG_D_UP = 4.85           # through the board's 5.0 hole (4.6 let the board slide)
 TUBE_IN, TUBE_OUT = 2.4, 2.85   # radii of the press tubes round each peg
 HEADER_BODY = (5.34, 1.33, 23.12, 6.41)   # x0, y0, x1, y1 of the 2x7 body (board frame)
-BODY_GAP = 0.3
+BODY_GAP = 0.15           # header body to the floor's opening: the floor holds the
+                          # header's body so the pins can't rock (0.3: loose)
 # Vent slots on the top edge the case would sit over (device X centre, Y range;
 # measured from M5Stack's product photo, not in the CAD model): one from each
 # group of four. The tray keeps them open with a channel under its floor.
@@ -78,6 +81,13 @@ VENTS_DEVICE = [(54.4, 13.1, 15.8), (29.9, 13.1, 15.8)]
 VENT_W = 0.8
 VENTS = [(56.27 - x, y0 - 5.98, y1 - 5.98) for (x, y0, y1) in VENTS_DEVICE]   # board frame
 CHANNEL_H = 1.0           # channel height under the floor (floor stays 1.5 thick there)
+TUBE_PRELOAD = 0.12       # press tubes reach this far past the board face: the lid
+                          # squeezes the board onto the floor (0 let it rattle)
+# Grip ridges on the tray's front and back faces, to pull the case off the
+# device: horizontal (across the pull), kept clear of the microSD corner.
+GRIP_X = (4.0, 21.5)      # board-frame x range
+GRIP_Z = (1.3, 2.7, 4.1, 5.5)   # ridge centres above the device
+GRIP_W, GRIP_OUT = 0.9, 0.45    # ridge base and reach: 45 degrees, prints without supports
 
 Z_BOARD = HEADER_BODY_H                  # board's back face
 Z_FRONT = Z_BOARD + BOARD_T              # board's parts face
@@ -147,6 +157,18 @@ def tray():
         up = (cq.Workplane("XY").center(*XY(x, y)).circle(PEG_D_UP / 2)
               .extrude(BOARD_T - 0.2).translate((0, 0, Z_BOARD)).faces(">Z").chamfer(0.3))
         body = body.union(down).union(up)
+    # grip ridges, triangular so they print without supports
+    ys = [p[1] for p in CASE_OUTLINE]
+    front, back = min(ys) - GAP - WALL, max(ys) + GAP + WALL
+    xa, xb = GRIP_X
+    for face, out in ((front, -1), (back, 1)):
+        for z in GRIP_Z:
+            prof = [(face - out * 0.2, z - GRIP_W / 2), (face + out * GRIP_OUT, z),
+                    (face - out * 0.2, z + GRIP_W / 2)]
+            # profile in the board's (y, z) plane, extruded along x
+            r = (cq.Workplane("YZ").polyline([(-y, zz) for (y, zz) in prof]).close()
+                 .extrude(xb - xa).translate((xa, 0, 0)))
+            body = body.union(r)
     return body
 
 
@@ -173,7 +195,8 @@ def lid():
         part = part.union(bead)
     for (x, y) in PEGS:
         tube = (cq.Workplane("XY").center(*XY(x, y)).circle(TUBE_OUT).circle(TUBE_IN)
-                .extrude(Z_TOP - Z_FRONT).translate((0, 0, Z_FRONT)))
+                .extrude(Z_TOP - Z_FRONT + TUBE_PRELOAD)
+                .translate((0, 0, Z_FRONT - TUBE_PRELOAD)))
         part = part.union(tube)
     # markings on top: the arrow points at the keyboard (the screen side)
     top = cq.Workplane("XY").workplane(offset=H_TOTAL)

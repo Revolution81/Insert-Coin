@@ -136,6 +136,16 @@ Two printed parts, 27.3 x 18.6 mm and 7.7 mm tall on the device.
   (Test print 1 had a ring with a bead all round instead: too stiff, it
   sheared after the first click, and the pegs reached into the lid's
   tubes, so it never closed fully. Both fixed.)
+- **Case v2 (15 Dec), after the first real board:** the board shifted
+  inside and the lid came off too easily. Tighter now: board-to-wall gap
+  0.15 mm (was 0.3), pegs 4.85 mm in the 5 mm holes (4.6), the floor's
+  opening hugs the header body (0.15 mm, was 0.3) so the pins can't rock,
+  the lid's tubes squeeze the board 0.12 mm onto the floor, and bigger snap
+  beads (0.35 mm into the windows, was 0.25). New: grip ridges on the
+  front and back faces to pull it off the device. Untested print: if the
+  pegs or header opening bind, sand lightly or set the values back in
+  `gen_case.py`. Built boards use R1/R2 anywhere from 4.7 to 10 kΩ (the
+  first one: 5.6 kΩ).
 - The footprint stays 0.3 mm clear of the microSD slot, so the card can
   still go in and out with the chip fitted.
   Two of the top edge's eight vent slots sit under the tray (one from each
