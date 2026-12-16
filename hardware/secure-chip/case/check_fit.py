@@ -136,6 +136,16 @@ for side, y0, y1 in G.TABS:
     bent = box((xa + xb) / 2, (y0 + y1) / 2, xb - xa, y1 - y0, G.Z_BOARD, G.Z_TOP)
     check(f"snap {side}: room for the tab to bend past the board", vol(bent, board) < 1e-3)
 
+# grips: clear of the snap windows (to press the beads) and the vent exits
+for side, y0, y1 in G.TABS:
+    wall, outer, inner, out = G.tab_x(side)
+    xa, xb = sorted((wall, wall + out * (G.WALL + G.GRIP_OUT + 0.5)))
+    win = box((xa + xb) / 2, (y0 + y1) / 2, xb - xa, y1 - y0 + 0.6, G.BEAD_Z[0] - 0.1, G.WINDOW_TOP)
+    ya, yb = G.GRIP_Y[side]
+    check(f"grips {side} clear of the snap window", yb < y0 - 0.3 or ya > y1 + 0.3,
+          f"grips y {ya}-{yb}, window y {y0}-{y1}")
+    gz = min(G.GRIP_Z) - G.GRIP_W / 2
+    check(f"grips {side} start above the vent channel exits", gz > G.CHANNEL_H, f"lowest grip z {gz:.2f}")
 bb = bbx(tray.union(lid))
 over_back = -bb.ymin - dev_y1         # CadQuery Y is -y
 check("case within the device's thickness (front)", -bb.ymax >= dev_y0, f"front edge at y {-bb.ymax:.2f}")

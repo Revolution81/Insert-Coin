@@ -142,7 +142,8 @@ Two printed parts, 27.3 x 18.6 mm and 7.7 mm tall on the device.
   opening hugs the header body (0.15 mm, was 0.3) so the pins can't rock,
   the lid's tubes squeeze the board 0.12 mm onto the floor, and bigger snap
   beads (0.35 mm into the windows, was 0.25). New: grip ridges on the
-  front and back faces to pull it off the device. Untested print: if the
+  left and right faces to pinch it off the device (beside each snap
+  window, which stays free for pressing the bead in). Untested print: if the
   pegs or header opening bind, sand lightly or set the values back in
   `gen_case.py`. Built boards use R1/R2 anywhere from 4.7 to 10 kΩ (the
   first one: 5.6 kΩ).

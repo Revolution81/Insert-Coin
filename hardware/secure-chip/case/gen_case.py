@@ -83,10 +83,12 @@ VENTS = [(56.27 - x, y0 - 5.98, y1 - 5.98) for (x, y0, y1) in VENTS_DEVICE]   # 
 CHANNEL_H = 1.0           # channel height under the floor (floor stays 1.5 thick there)
 TUBE_PRELOAD = 0.12       # press tubes reach this far past the board face: the lid
                           # squeezes the board onto the floor (0 let it rattle)
-# Grip ridges on the tray's front and back faces, to pull the case off the
-# device: horizontal (across the pull), kept clear of the microSD corner.
-GRIP_X = (4.0, 21.5)      # board-frame x range
-GRIP_Z = (1.3, 2.7, 4.1, 5.5)   # ridge centres above the device
+# Grip ridges on the tray's left and right faces (where you pinch it to pull
+# it off the device): horizontal, across the pull. They stop short of each
+# side's snap window (so the beads can still be pressed in) and start above
+# the vent channels' exits.
+GRIP_Y = {"L": (6.2, 15.9), "R": (8.7, 15.9)}   # board-frame y range per side
+GRIP_Z = (1.6, 3.0, 4.4, 5.8)   # ridge centres above the device
 GRIP_W, GRIP_OUT = 0.9, 0.45    # ridge base and reach: 45 degrees, prints without supports
 
 Z_BOARD = HEADER_BODY_H                  # board's back face
@@ -158,16 +160,16 @@ def tray():
               .extrude(BOARD_T - 0.2).translate((0, 0, Z_BOARD)).faces(">Z").chamfer(0.3))
         body = body.union(down).union(up)
     # grip ridges, triangular so they print without supports
-    ys = [p[1] for p in CASE_OUTLINE]
-    front, back = min(ys) - GAP - WALL, max(ys) + GAP + WALL
-    xa, xb = GRIP_X
-    for face, out in ((front, -1), (back, 1)):
+    for side in ("L", "R"):
+        wall, _, _, out = tab_x(side)
+        face = wall + out * WALL
+        ya, yb = GRIP_Y[side]
         for z in GRIP_Z:
             prof = [(face - out * 0.2, z - GRIP_W / 2), (face + out * GRIP_OUT, z),
                     (face - out * 0.2, z + GRIP_W / 2)]
-            # profile in the board's (y, z) plane, extruded along x
-            r = (cq.Workplane("YZ").polyline([(-y, zz) for (y, zz) in prof]).close()
-                 .extrude(xb - xa).translate((xa, 0, 0)))
+            r = (cq.Workplane("XZ").polyline(prof).close().extrude(yb - ya))
+            bb = r.val().BoundingBox()
+            r = r.translate((0, -ya - bb.ymax, 0))       # board y ya..yb -> CadQuery -ya..-yb
             body = body.union(r)
     return body
 
