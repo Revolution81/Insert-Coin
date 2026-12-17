@@ -155,6 +155,12 @@ Two printed parts, 27.3 x 18.6 mm and 7.7 mm tall on the device.
   (the header's 2.54 mm short side): if the lid won't click shut, a tip is
   higher; file it down or set `PIN_TIP` in `gen_case.py`. Only the lid
   changed; a printed v2 tray still fits.
+- **Snap tabs (16 Dec):** the v2 lid's tabs snapped off twice when
+  fitting: a bigger bead made a short, thick tab bend about 3% (PLA printed
+  upright breaks across its layers at around that). Now the tab is thinner
+  (0.55 mm) and longer (bead 0.4 mm lower), with a 0.30 mm hook (between
+  the loose 0.25 and the 0.35 that broke): about 1.6% at full bend. The
+  windows in the tray moved down with the beads, so **print both parts**.
 - The footprint stays 0.3 mm clear of the microSD slot, so the card can
   still go in and out with the chip fitted.
   Two of the top edge's eight vent slots sit under the tray (one from each

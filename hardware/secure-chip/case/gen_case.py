@@ -61,12 +61,15 @@ RIB_DROP = 1.0            # how far the ribs reach down from the roof
 # down onto the walls (test print 2: a 45-degree top and 0.1 mm of play left
 # the lid loose). To open, press the beads in through the windows; it still
 # comes apart and clicks back as often as you like.
-TAB_T = 0.7               # tab thickness
+TAB_T = 0.55              # tab thickness (0.7 with a 0.35 bead snapped off twice,
+                          # 16 Dec: too stiff for PLA bent across its layers)
 TAB_CLR = 0.1             # tab to wall
-SNAP = 0.45               # bead height: 0.35 mm of it reaches past the wall face
-                          # (0.35 on test print 3: the lid came off too easily)
-BEAD_Z = (3.0, 3.35, 3.75, 3.85)   # bead: 45-degree lead-in, flat, steep hook (z)
-WINDOW_TOP = 3.78         # the hook's ramp meets this edge: a small pull-down
+SNAP = 0.40               # bead height: 0.30 mm of it reaches past the wall face
+                          # (0.25 on test print 3: lid too loose; 0.35: tabs broke)
+BEAD_Z = (2.6, 2.95, 3.35, 3.45)   # bead: 45-degree lead-in, flat, steep hook (z);
+                          # 0.4 lower than before, so the tab is longer and bends
+                          # more gently (~1.6% strain at full bend, was ~3%)
+WINDOW_TOP = 3.38         # the hook's ramp meets this edge: a small pull-down
 PEG_DOWN = 4.0            # peg depth into the device's LEGO hole (8 deep)
 PEG_D_DOWN = 4.75         # LEGO hole is 4.8: snug; sand or scale if too tight
 PEG_D_UP = 4.85           # through the board's 5.0 hole (4.6 let the board slide)
