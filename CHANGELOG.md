@@ -2,6 +2,29 @@
 
 Newest first. Version numbers follow `core/version.py`; every release is signed (see `tools/release.py`).
 
+## 0.9.19: card accounts checked field by field (outside review)
+
+From an outside review of 0.9.18 (17 Dec):
+- **A card's account is only saved if everything it reported agrees**: the
+  derived key, its chain code (a different chain code gives different
+  addresses from the same key), the master key, the depth and child
+  number, the path the card says it's on, and that both xpubs are public.
+  0.9.18 compared only the key and depth. For both USE AS ITS OWN WALLET
+  and USE AS MULTISIG KEY. A mismatch names the fields (never values) on
+  screen and in the boot log. Agreement among one card's answers isn't
+  proof the card is honest; it catches a card or link that got it wrong.
+- The unexplained TAPSIGNER derive signature (9 Dec) is still not relied
+  on; the log now says "signature unverified", and tries the xpubs' chain
+  codes too, so a real card's log may finally show what it signs.
+  **Keep TAPSIGNER card wallets off real funds until a real card has been
+  checked end to end** (addresses and a test spend against Nunchuk).
+- CHANGE CODE refuses anything but 0-9 before talking to the card
+  (str.isdigit() takes other scripts' digits; the keypad already only
+  offers 0-9).
+- Chip case fit check: a CAD error is now an error, not "no overlap"; the
+  pegs' height is measured in the tray, not worked out from the design.
+- Not yet confirmed with a real card.
+
 ## 0.9.18: SATSCARD's next slot can be set up
 
 - **Found 9 Dec on the device: after sweeping slot 1, the card showed "Slot

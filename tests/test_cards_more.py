@@ -89,7 +89,7 @@ def test_derive_key_must_match_the_xpub():
         r["pubkey"] = r["master_pubkey"]
         return r
     card.c_derive = lie
-    with pytest.raises(cktap.CardError, match="xpub"):
+    with pytest.raises(cktap.CardError, match="account key"):
         c.single_key(CODE, "signet")
 
 
@@ -230,7 +230,79 @@ def test_derive_signature_is_logged_and_the_xpub_decides():
         if ok:
             assert c.single_key(card.cvc.decode(), "bitcoin")["xpub"]
         else:
-            with pytest.raises(cktap.CardError, match="xpub"):
+            with pytest.raises(cktap.CardError, match="don't agree"):
                 c.single_key(card.cvc.decode(), "bitcoin")
-            with pytest.raises(cktap.CardError, match="xpub"):
+            with pytest.raises(cktap.CardError, match="don't agree"):
                 c.cosigner_key(card.cvc.decode(), "bitcoin")
+
+
+def test_account_checks_every_reported_field():
+    """Outside review, 17 Dec: only the account key and depth were compared,
+    so a different chain code (different addresses from the same key), a
+    wrong child number, master key or path, or a private xpub got through."""
+    from embit import bip32
+
+    def card_with(change):
+        card = cktap.SimTapsigner()
+        c = tap(card)
+        real_xpub, real_derive, real_status = card.c_xpub, card.c_derive, card.c_status
+        change(card, real_xpub, real_derive, real_status)
+        return card, c
+
+    def other_cc(card, rx, rd, rs):
+        def x(req):
+            r = rx(req)
+            if not req.get("master"):
+                k = bip32.HDKey.parse(r["xpub"])
+                k.chain_code = bytes(32)
+                r["xpub"] = k.serialize()
+            return r
+        card.c_xpub = x
+
+    def wrong_master(card, rx, rd, rs):
+        def d(req):
+            r = rd(req)
+            r["master_pubkey"] = r["pubkey"]
+            return r
+        card.c_derive = d
+
+    def private(card, rx, rd, rs):
+        def x(req):
+            r = rx(req)
+            if not req.get("master"):
+                r["xpub"] = card.root.derive(card.path).serialize()
+            return r
+        card.c_xpub = x
+
+    def wrong_path(card, rx, rd, rs):
+        def st(req):
+            r = rs(req)
+            if r.get("path"):
+                r["path"] = list(r["path"][:-1]) + [r["path"][-1] + 1]
+            return r
+        card.c_status = st
+
+    for change, what in ((other_cc, "chain code"), (wrong_master, "master key"),
+                         (private, "private key"), (wrong_path, "path")):
+        for fn in ("single_key", "cosigner_key"):
+            card, c = card_with(change)
+            with pytest.raises(cktap.CardError, match=what):
+                getattr(c, fn)(CODE, "signet")
+    card = cktap.SimTapsigner()               # and an honest card still works
+    c = tap(card)
+    assert c.single_key(CODE, "signet")["xpub"]
+    assert c.cosigner_key(CODE, "signet").startswith("[")
+
+
+def test_new_code_is_ascii_digits_only():
+    """str.isdigit() takes other scripts' digits; refuse them here, before
+    anything is sent to the card."""
+    card = cktap.SimTapsigner()
+    c = tap(card)
+    sent = []
+    real = c.send
+    c.send = lambda cmd, **kw: (sent.append(cmd), real(cmd, **kw))[1]
+    for bad in ("١٢٣٤٥٦", "12345²", "12345", "1" * 33, "12 3456"):
+        with pytest.raises(cktap.CardError, match="0-9"):
+            c.change_code(CODE, bad)
+    assert "change" not in sent

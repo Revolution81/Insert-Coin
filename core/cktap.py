@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 
 from embit import bip32, ec
 from embit.hashes import hash160
@@ -364,6 +365,11 @@ class Card:
         sig = r.get("sig", b"")
         cc = r.get("chain_code", b"")
         after = r.get("card_nonce", b"")
+        # kept for the account checks (_account), which compare these
+        # reported fields with the card's xpubs
+        self._derived = {"path": list(path), "pubkey": pub, "chain_code": cc,
+                         "master_pubkey": r.get("master_pubkey", b""), "sig": sig,
+                         "nonce": nonce, "before": before, "after": after}
         by = None
         for nname, cn in (("nonce before", before), ("nonce after", after)):
             digest = sha256(b"OPENDIME" + cn + nonce + cc)
@@ -374,10 +380,14 @@ class Card:
             if by:
                 break
         if by is None:
-            _note("derive: signature matched no known form (not relied on; xpub checked next)")
+            # unexplained on a real TAPSIGNER (9 Dec): keep such a card off
+            # funded wallets until a real card has been checked end to end
+            _note("derive: signature unverified (not relied on; the account checks follow)")
+            self._derived["verified"] = False
             self.refresh()
             return pub
         _note(f"derive: signed by the {by}")
+        self._derived["verified"] = True
         self.refresh()
         return pub
 
@@ -420,8 +430,10 @@ class Card:
     def change_code(self, cvc: str, new: str) -> None:
         """New code (6 to 32 digits). The card insists on a backup first,
         and there is no way back if the new code is forgotten."""
-        if not (new.isdigit() and 6 <= len(new) <= 32):
-            raise CardError("the new code is 6 to 32 digits")
+        # 0-9 only: str.isdigit() also takes other scripts' digits
+        # ("٣", "²"), which the card refuses after the request (review, 17 Dec)
+        if not re.fullmatch(r"[0-9]{6,32}", new or ""):
+            raise CardError("the new code is 6 to 32 digits, 0-9")
         session, auth = self._auth("change", cvc)
         r = self.send("change", data=_xor(new.encode(), session), **auth)
         if not r.get("success"):
@@ -436,17 +448,56 @@ class Card:
         except Exception:  # noqa: BLE001
             raise CardError("the card's xpub is damaged")
 
+    def _account(self, cvc: str, path: list[int]):
+        """Move the card to `path` and return (master, account) xpubs, only
+        if everything the card reported agrees: the derived key, its chain
+        code (a different one gives different addresses from the same key),
+        the master key, the depth and child number, and the path the card
+        says it's now on. Agreement among one card's answers isn't proof the
+        card is honest; it catches a card or link that got something wrong.
+        (Found in an outside review, 17 Dec: only key and depth were compared.)"""
+        pub = self.derive(cvc, path)
+        d = self._derived
+        master = self.xpub(cvc, master=True)
+        acct = self.xpub(cvc, master=False)
+        bad = []
+        if master.is_private or acct.is_private:
+            bad.append("private key given")
+        if acct.key.sec() != pub:
+            bad.append("account key")
+        if not (isinstance(d["chain_code"], bytes) and len(d["chain_code"]) == 32):
+            bad.append("chain code missing")
+        elif acct.chain_code != d["chain_code"]:
+            bad.append("chain code")
+        if acct.depth != len(path) or acct.child_number != path[-1]:
+            bad.append("depth or child number")
+        if master.depth != 0:
+            bad.append("master depth")
+        if d["master_pubkey"] and master.key.sec() != d["master_pubkey"]:
+            bad.append("master key")
+        if list(self.status.get("path") or path) != list(path):
+            bad.append("path the card is on")
+        # the unexplained derive signature, tried once more with the xpubs'
+        # chain codes, for the log only
+        if not d.get("verified") and (not bad or bad == ["chain code"]):
+            for cname, cc in (("account", acct.chain_code), ("master", master.chain_code)):
+                for nname, cn in (("before", d["before"]), ("after", d["after"])):
+                    dg = sha256(b"OPENDIME" + cn + d["nonce"] + cc)
+                    for kname, k in (("derived", pub), ("master", master.key.sec())):
+                        if verify64(k, dg, d["sig"]):
+                            _note(f"derive: sig matches {kname} key, {cname} chain code, nonce {nname}")
+        if bad:
+            _note("account check failed: " + ", ".join(bad))   # field names only
+            raise CardError("the card's answers don't agree: " + ", ".join(bad))
+        return master, acct
+
     def cosigner_key(self, cvc: str, network: str) -> str:
         """[xfp/48h/coin h/0h/2h]xpub: the card's multisig key, BIP48."""
         from embit.networks import NETWORKS as EMBIT_NETS
         from .config import NETWORKS
         coin = NETWORKS[network][2]
         path = [48 + H, coin + H, 0 + H, 2 + H]
-        pub = self.derive(cvc, path)
-        master = self.xpub(cvc, master=True)
-        acct = self.xpub(cvc, master=False)
-        if acct.key.sec() != pub or acct.depth != len(path) or master.depth != 0:
-            raise CardError("the card's xpub doesn't match its key")
+        master, acct = self._account(cvc, path)
         xfp = hash160(master.key.sec())[:4].hex()
         version = EMBIT_NETS[NETWORKS[network][1]]["xpub"]
         return f"[{xfp}/48h/{coin}h/0h/2h]{acct.to_string(version=version)}"
@@ -459,11 +510,7 @@ class Card:
         from .config import NETWORKS
         coin = NETWORKS[network][2]
         path = single_path(network)
-        pub = self.derive(cvc, path)
-        master = self.xpub(cvc, master=True)
-        acct = self.xpub(cvc, master=False)
-        if acct.key.sec() != pub or acct.depth != len(path) or master.depth != 0:
-            raise CardError("the card's xpub doesn't match its key")
+        master, acct = self._account(cvc, path)
         xfp = hash160(master.key.sec())[:4].hex()
         version = EMBIT_NETS[NETWORKS[network][1]]["xpub"]
         key = f"[{xfp}/84h/{coin}h/0h]{acct.to_string(version=version)}"
@@ -715,7 +762,7 @@ class SimTapsigner(SimCard):
         if not self.num_backups:
             raise _Err("backup first", 425)
         new = _xor(req.get("data", b""), session)
-        if not (6 <= len(new) <= 32 and new.isdigit()):
+        if not re.fullmatch(rb"[0-9]{6,32}", new):
             raise _Err("digits only", 400)
         self.cvc = new
         return {"success": True}

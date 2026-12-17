@@ -68,10 +68,13 @@ tray, lid = G.tray(), G.lid()
 
 
 def vol(a, b):
-    try:
-        return a.intersect(b).val().Volume()
-    except Exception:
+    """Overlap volume. A CAD error is an error, never "no overlap" (it used
+    to return 0, which would pass every clearance check; review, 17 Dec).
+    Only a truly empty result counts as 0."""
+    r = a.intersect(b)
+    if not r.vals():
         return 0.0
+    return sum(v.Volume() for v in r.vals())
 
 
 ok = True
@@ -129,9 +132,11 @@ bbx = lambda s: s.val().BoundingBox()
 for i, (x, y) in enumerate(G.PEGS):
     touch = cyl(x, y, 2 * G.TUBE_OUT, G.Z_FRONT, G.Z_FRONT + 0.05).cut(cyl(x, y, 2 * G.TUBE_IN, 0, 10))
     check(f"press tube {i + 1} sits on the board face", vol(lid, touch) > 0.05, f"{vol(lid, touch):.3f} mm3")
-    peg_top = G.Z_BOARD + G.BOARD_T - 0.2
+    # measured in the tray solid, not worked out from the design's numbers
+    peg = tray.intersect(cyl(x, y, G.PEG_D_UP + 0.2, G.Z_BOARD, G.Z_TOP + 1))
+    peg_top = bbx(peg).zmax if peg.vals() else G.Z_BOARD
     check(f"peg {i + 1} ends below the board face (lid can't land on it)", peg_top < G.Z_FRONT,
-          f"peg top z {peg_top:.2f}, board face {G.Z_FRONT:.2f}")
+          f"peg top z {peg_top:.2f} (measured), board face {G.Z_FRONT:.2f}")
 for side, y0, y1 in G.TABS:
     wall, outer, inner, out = G.tab_x(side)
     xa, xb = sorted((wall, wall + out * G.WALL))
@@ -160,7 +165,7 @@ print(f"INFO  case reaches {over_back:.2f} mm past the device's back face "
       f"(y {-bb.ymin:.2f} vs {dev_y1:.2f})")
 print(f"INFO  case {bb.xlen:.2f} x {bb.ylen:.2f}, {G.H_TOTAL:.2f} mm tall above the device")
 print("INFO  header (Samtec HTSW-107-07-T-D): 5.84 mm pins below the body, the same reach as "
-      "M5Stack's Cap; short side 2.54 mm leaves ~0.9 mm above the board (lid allows 2.0)")
+      "M5Stack's Cap; short side 2.54 mm leaves ~0.94 mm above the board (the lid's press pad bears on the tips)")
 print("FIT OK" if ok else "FIT PROBLEMS")
 if __name__ == "__main__":
     sys.exit(0 if ok else 1)
