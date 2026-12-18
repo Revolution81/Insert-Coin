@@ -197,6 +197,26 @@ layer, so it's cut 0.6 mm deep. **Use a 0.2 mm nozzle** (Bambu's 0.2 nozzle on t
 the final print smooth with crisp lettering; the project file's settings
 suit it. A 0.4 nozzle works too, with softer lettering.
 
+### One-piece cap (`case/gen_cap.py`), not yet printed
+
+![Cap: cut at board height, front, side, underneath](case/secure-chip-cap.png)
+
+An alternative to the tray and lid: one piece, 28.0 x 18.8 mm, 7.85 mm tall
+on the device, printed roof down with no supports. Walls go all the way
+down to the Cardputer, so the cap sits flat on it and can't sit skew. There
+are **no clip arms** (thin arms that bend are what kept snapping). The board
+is held by six small crush ribs on the pocket walls (0.1 mm bite each) and
+by the two pegs through its holes. The pegs then go on down 4 mm into the
+LEGO holes. Two posts beside the header, and a collar round each peg, press
+the board down by 0.08 mm. It has grip ridges on the left and right faces
+and raised "INSERT COIN" on the front. `check_cap.py` checks it against the
+same board, parts and device models as `check_fit.py` (36 checks).
+`secure-chip-cap-P1S.3mf` is the print-ready plate.
+
+Push the cap onto the board first (the ribs grip it), then plug the two in
+together. Loose on the board: raise `RIB_BITE` by 0.05. Too tight: lower it,
+or shave the ribs with a knife.
+
 ## Files
 
 | File | What |
@@ -210,5 +230,6 @@ suit it. A 0.4 nozzle works too, with softer lettering.
 | `check_net.py`, `check_pcb.py`, `drc.rpt` | netlist and copper checked against the intended connections; KiCad DRC: 0 violations |
 | `case/gen_case.py`, `case/check_fit.py` | the case (CadQuery 2.x) and its fit check |
 | `case/*.step`, `case/*.stl` | the case parts; `-lid-print.stl` is the lid turned for printing |
+| `case/gen_cap.py`, `case/check_cap.py`, `case/make_cap_3mf.py` | the one-piece cap, its fit check and its P1S plate (`secure-chip-cap*`) |
 
 Part of Insert Coin; same license as the rest of the repository.
