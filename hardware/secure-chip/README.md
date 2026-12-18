@@ -197,25 +197,31 @@ layer, so it's cut 0.6 mm deep. **Use a 0.2 mm nozzle** (Bambu's 0.2 nozzle on t
 the final print smooth with crisp lettering; the project file's settings
 suit it. A 0.4 nozzle works too, with softer lettering.
 
-### One-piece cap (`case/gen_cap.py`), not yet printed
+### Snap cover (`case/gen_cover.py`), not yet printed
 
-![Cap: cut at board height, front, side, underneath](case/secure-chip-cap.png)
+![Snap cover: at board height, a tab cut through, and views](case/secure-chip-cover.png)
 
-An alternative to the tray and lid: one piece, 28.0 x 18.8 mm, 7.85 mm tall
-on the device, printed roof down with no supports. Walls go all the way
-down to the Cardputer, so the cap sits flat on it and can't sit skew. There
-are **no clip arms** (thin arms that bend are what kept snapping). The board
-is held by six small crush ribs on the pocket walls (0.1 mm bite each) and
-by the two pegs through its holes. The pegs then go on down 4 mm into the
-LEGO holes. Two posts beside the header, and a collar round each peg, press
-the board down by 0.08 mm. It has grip ridges on the left and right faces
-and raised "INSERT COIN" on the front. `check_cap.py` checks it against the
-same board, parts and device models as `check_fit.py` (36 checks).
-`secure-chip-cap-P1S.3mf` is the print-ready plate.
+The owner's favourite: a one-piece cover first drawn by ChatGPT, rebuilt
+here so it fits. It's the same shape: 27.3 x 18.55 mm, a chamfered roof, four posts on
+the board face, fillers in the board's two edge notches, raised "Keys ↓" on
+the keyboard side and "Insert Coin" on the back, and a snap tab each side
+that hooks under the board. Printed roof down, no supports
+(`secure-chip-cover-P1S.3mf`).
 
-Push the cap onto the board first (the ribs grip it), then plug the two in
-together. Loose on the board: raise `RIB_BITE` by 0.05. Too tight: lower it,
-or shave the ribs with a knife.
+Changes from that file:
+- **The right way round.** The original was a mirror image of the board
+  (fillers and tabs on the wrong sides). Every feature is now placed in the
+  board's own frame and checked by `check_cover.py`.
+- **Stronger tabs.** The originals snapped at the root. These are wider
+  (5.4 mm, was 3.85), taper from 0.9 to 0.55 mm, hang from inside the roof
+  (a round-topped groove behind them makes them 0.8 mm longer), and hook
+  0.35 mm under the board (was 0.46). They bend 0.66% clicking on, against
+  1.49% plus a square corner before. The hook's catch is flat, so it still
+  locks the board in. **PETG** bends much further than PLA before it breaks,
+  so it is the safer filament for the tabs.
+- **Pegs** through the board's holes into the LEGO holes, with a collar round
+  each on the board face.
+- **The corner over the microSD slot is notched**, so a card can still go in.
 
 ## Files
 
@@ -230,6 +236,6 @@ or shave the ribs with a knife.
 | `check_net.py`, `check_pcb.py`, `drc.rpt` | netlist and copper checked against the intended connections; KiCad DRC: 0 violations |
 | `case/gen_case.py`, `case/check_fit.py` | the case (CadQuery 2.x) and its fit check |
 | `case/*.step`, `case/*.stl` | the case parts; `-lid-print.stl` is the lid turned for printing |
-| `case/gen_cap.py`, `case/check_cap.py`, `case/make_cap_3mf.py` | the one-piece cap, its fit check and its P1S plate (`secure-chip-cap*`) |
+| `case/gen_cover.py`, `case/check_cover.py`, `case/make_cover_3mf.py` | the snap cover, its fit check and its P1S plate (`secure-chip-cover*`) |
 
 Part of Insert Coin; same license as the rest of the repository.
