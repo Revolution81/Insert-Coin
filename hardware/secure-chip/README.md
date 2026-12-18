@@ -197,6 +197,28 @@ layer, so it's cut 0.6 mm deep. **Use a 0.2 mm nozzle** (Bambu's 0.2 nozzle on t
 the final print smooth with crisp lettering; the project file's settings
 suit it. A 0.4 nozzle works too, with softer lettering.
 
+### Slide-in cover (`case/gen_slide.py`), not yet printed
+
+![Slide-in cover: cut across, at board height, and views](case/secure-chip-slide.png)
+
+The snap cover's shape and lettering with nothing that bends. On the snap
+cover, pulling it out of the Cardputer swung the tabs open and left the
+board behind. Here the board slides in from the right into solid grooves
+along its front, back and left edges, like a cartridge. A ledge runs under
+each of those edges and a lip over the board face. The front ledge is
+0.3 mm, since the header sits right behind that edge; the back and left are
+0.6 mm. The groove has 0.025 mm of play above and below the board. Two loose
+pins push through the roof, through the board's holes and into the LEGO
+holes. They lock the board in and take knocks off the header, and they're
+a light press fit in the roof, so they come out with the cover.
+`check_slide.py` checks the board in place, the pins, and the whole
+slide-in path, with nothing touching. `secure-chip-slide-P1S.3mf` has the
+cover (roof down) and both pins (head down), with no supports.
+
+Fitting: slide the board in from the right, header down, until it stops.
+Push the two pins in, then plug the cover into the Cardputer. To take the
+board out of the cover, push the pins up by their tips.
+
 ### Snap cover (`case/gen_cover.py`), not yet printed
 
 ![Snap cover: at board height, a tab cut through, and views](case/secure-chip-cover.png)
@@ -238,5 +260,6 @@ Changes from that file:
 | `case/gen_case.py`, `case/check_fit.py` | the case (CadQuery 2.x) and its fit check |
 | `case/*.step`, `case/*.stl` | the case parts; `-lid-print.stl` is the lid turned for printing |
 | `case/gen_cover.py`, `case/check_cover.py`, `case/make_cover_3mf.py` | the snap cover, its fit check and its P1S plate (`secure-chip-cover*`) |
+| `case/gen_slide.py`, `case/check_slide.py`, `case/make_slide_3mf.py` | the slide-in cover and pins, their fit check and P1S plate (`secure-chip-slide*`) |
 
 Part of Insert Coin; same license as the rest of the repository.
