@@ -215,7 +215,8 @@ Changes from that file:
 - **Stronger tabs.** The originals snapped at the root. These are wider
   (5.4 mm, was 3.85), taper from 0.9 to 0.55 mm, hang from inside the roof
   (a round-topped groove behind them makes them 0.8 mm longer), and hook
-  0.35 mm under the board (was 0.46). They bend 0.66% clicking on, against
+  0.6 mm under the board (was 0.46; a 0.35 mm hook on the first print let
+  the board pull out too easily). They bend 1.15% clicking on, against
   1.49% plus a square corner before. The hook's catch is flat, so it still
   locks the board in. **PETG** bends much further than PLA before it breaks,
   so it is the safer filament for the tabs.

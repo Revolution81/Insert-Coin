@@ -65,10 +65,10 @@ TAB_T_ROOT = 0.9                      # thickness at the roof
 TAB_T_TIP = 0.55                      # thickness at the hook
 TAB_ROOT_Z = 9.3                      # the tab hangs from here: a groove behind it frees it
 GROOVE = 0.5                          # up into the roof (0.6 mm of roof left above), longer = gentler
-TAB_BOTTOM = 1.2                      # tab's lower end (Z), 1.2 above the device
-CATCH = 0.35                          # hook reaches this far under the board edge
+TAB_BOTTOM = 1.0                      # tab's lower end (Z), 1.0 above the device
+CATCH = 0.6                           # hook reaches this far under the board edge (0.35 first print: too easy to pull out)
 HOOK_TOP = Z_BOARD - 0.05             # catch face, just under the board's back face
-HOOK_FLAT = 0.45                      # flat height of the hook before its lead-in
+HOOK_FLAT = 0.35                      # flat height of the hook before its lead-in
 
 # ---------------------------------------------------------------- pegs
 COLLAR_D = 5.8
