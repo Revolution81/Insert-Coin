@@ -59,7 +59,8 @@ POST_R = 0.21
 SD_NOTCH = (25.9, 0.45)               # cut the cover where x > 25.9 and y < 0.45
 
 # ---------------------------------------------------------------- tabs
-TAB_Y = (9.0, 14.4)                   # along each side edge (board solid there on both sides)
+TAB_Y = {"L": (6.3, 15.6),             # along each side edge: as wide as the board's solid
+         "R": (8.8, 15.6)}             # edge allows (left notch ends at y 6.0, right at 8.5)
 SLOT = 0.7                            # slot width either side of a tab
 TAB_T_ROOT = 0.9                      # thickness at the roof
 TAB_T_TIP = 0.55                      # thickness at the hook
@@ -72,7 +73,11 @@ HOOK_FLAT = 0.35                      # flat height of the hook before its lead-
 
 # ---------------------------------------------------------------- pegs
 COLLAR_D = 5.8
-PEG_D_THRU = 4.85
+PEG_D_THRU = 4.8           # core through the board's 5.0 hole, with:
+RIBS = 4                   # crush ribs that grip the hole's edge, so the board stays in the
+RIB_D = 5.2                # cover when you pull the cover out of the Cardputer (the tabs alone
+RIB_W = 0.5                # swing open when pulled). 0.1 mm bite each side; full height from
+RIB_LEAD = 0.5             # 0.5 above the board's back face, tapered below that to lead in
 PEG_D_DOWN, PEG_DOWN = G.PEG_D_DOWN, G.PEG_DOWN  # 4.75 into the 4.8 LEGO hole, 4 deep
 
 # ---------------------------------------------------------------- lettering
@@ -107,7 +112,7 @@ def tab(side):
             (wall_in, TAB_ROOT_Z + 0.01)]
     if side == "R":
         prof = [(mx(x), z) for x, z in reversed(prof)]
-    y0, y1 = TAB_Y
+    y0, y1 = TAB_Y[side]
     t = cq.Workplane("XZ").polyline(prof).close().extrude(y1 - y0)
     bb = t.val().BoundingBox()
     t = t.translate((0, -y0 - bb.ymax, 0))                       # board y y0..y1
@@ -116,12 +121,13 @@ def tab(side):
 
 def slots(side):
     """The two slots that free a tab from the wall, with round ends at the roof."""
+    TY = TAB_Y[side]
     x0, x1 = OUTER[0] - 0.1, OUTER[0] + WALL + 0.05
     if side == "R":
         x0, x1 = mx(x1), mx(x0)
     out = None
     r = SLOT / 2
-    for ya, yb in ((TAB_Y[0] - SLOT, TAB_Y[0]), (TAB_Y[1], TAB_Y[1] + SLOT)):
+    for ya, yb in ((TY[0] - SLOT, TY[0]), (TY[1], TY[1] + SLOT)):
         s = G.box(x0, ya, x1, yb, TAB_BOTTOM - 1, TAB_ROOT_Z - r)
         end = (cq.Workplane("YZ").center(-(ya + yb) / 2, TAB_ROOT_Z - r).circle(r)
                .extrude(x1 - x0).translate((x0, 0, 0)))
@@ -129,15 +135,15 @@ def slots(side):
         out = s if out is None else out.union(s)
     # the wall between them goes (the tab replaces it), and a groove up into
     # the roof behind the tab, round-topped, frees it up to TAB_ROOT_Z
-    out = out.union(G.box(x0, TAB_Y[0] - 0.01, x1, TAB_Y[1] + 0.01, TAB_BOTTOM - 1, TAB_ROOT_Z))
+    out = out.union(G.box(x0, TY[0] - 0.01, x1, TY[1] + 0.01, TAB_BOTTOM - 1, TAB_ROOT_Z))
     w = OUTER[0] + WALL                                          # 1.7, the tab's inner face
     g0, g1 = (w, w + GROOVE) if side == "L" else (mx(w) - GROOVE, mx(w))
     rg = GROOVE / 2
-    groove = G.box(g0, TAB_Y[0], g1, TAB_Y[1], Z_ROOF_IN - 0.01, TAB_ROOT_Z - rg)
+    groove = G.box(g0, TY[0], g1, TY[1], Z_ROOF_IN - 0.01, TAB_ROOT_Z - rg)
     top = (cq.Workplane("XZ").center((g0 + g1) / 2, TAB_ROOT_Z - rg).circle(rg)
-           .extrude(TAB_Y[1] - TAB_Y[0]))
+           .extrude(TY[1] - TY[0]))
     bb = top.val().BoundingBox()
-    return out.union(groove).union(top.translate((0, -TAB_Y[0] - bb.ymax, 0)))
+    return out.union(groove).union(top.translate((0, -TY[0] - bb.ymax, 0)))
 
 
 def arrow(h):
@@ -184,6 +190,24 @@ def lettering():
     return f.union(b)
 
 
+def crush_ribs(x, y):
+    """Vertical ribs on the peg where it passes through the board: square
+    ribs reaching RIB_D across, cut back to a cone at the bottom (where they
+    enter the hole first, as the cover goes on) so they ride in and crush."""
+    h = Z_FRONT - Z_BOARD
+    rib = cq.Workplane("XY").box(RIB_D / 2, RIB_W, h, centered=(False, True, False))
+    ribs = None
+    for i in range(RIBS):
+        r = rib.rotate((0, 0, 0), (0, 0, 1), 45 + 90 * i)
+        ribs = r if ribs is None else ribs.union(r)
+    # a cone from PEG_D_THRU across at the bottom, widening to RIB_D at RIB_LEAD
+    # up, capped at RIB_D: the ribs' lead-in
+    rr0, rr1 = PEG_D_THRU / 2, RIB_D / 2
+    cone = cq.Workplane("XY").add(cq.Solid.makeCone(rr0, rr0 + (rr1 - rr0) * h / RIB_LEAD, h))
+    ribs = ribs.intersect(cone).intersect(cq.Workplane("XY").circle(rr1).extrude(h))
+    return ribs.translate((*XY(x, y), Z_BOARD))
+
+
 def cover():
     x0, y0, x1, y1 = OUTER
     body = rbox(x0, y0, x1, y1, Z_BOARD, Z_TOP, OUTER_R).faces(">Z").edges().chamfer(CHAMFER)
@@ -199,6 +223,7 @@ def cover():
                                .extrude(z1 - z0).translate((0, 0, z0)))
         body = body.union(c(COLLAR_D, Z_FRONT, Z_ROOF_IN + 0.01))
         body = body.union(c(PEG_D_THRU, Z_BOARD - 0.01, Z_FRONT + 0.01))
+        body = body.union(crush_ribs(x, y))
         body = body.union(c(PEG_D_DOWN, -PEG_DOWN, Z_BOARD).faces("<Z").chamfer(0.5))
     body = body.union(lettering())
     # microSD corner: notch the shell, keeping a wall round the notch

@@ -25,8 +25,16 @@ def check(name, cond, detail=""):
     print(f"{'PASS' if cond else 'FAIL'}  {name}  {detail}")
 
 
-v = vol(cover, M.board)
+# the crush ribs bite the peg holes' edges on purpose; everything else stays clear
+holes = None
+for (x, y) in G.PEGS:
+    h = cyl(x, y, C.RIB_D + 0.2, -10, 20)
+    holes = h if holes is None else holes.union(h)
+v = vol(cover.cut(holes), M.board)
 check("cover clear of the board (fillers in the notches, posts on the face)", v < 1e-3, f"{v:.4f} mm3")
+for i, (x, y) in enumerate(G.PEGS):
+    v = vol(cover, M.board.intersect(cyl(x, y, C.RIB_D + 0.2, -10, 20)))
+    check(f"peg {i + 1}: crush ribs bite the hole's edge", 0.1 < v < 1.0, f"{v:.3f} mm3 of 0.1 mm bite")
 check("cover clear of the header body", vol(cover, M.header_body) < 1e-3)
 v = vol(cover, M.device)
 check("cover clear of the device (pegs fit the LEGO holes)", v < 1e-3, f"{v:.4f} mm3")
@@ -53,13 +61,14 @@ for i, (x, y) in enumerate(G.PEGS):
 # the hooks are under the board's back face, within 0.1 mm of it
 under = G.board_slab(G.Z_BOARD - 0.1, G.Z_BOARD)
 for side in ("L", "R"):
+    TY = C.TAB_Y[side]
     x0, x1 = (1.0, 3.0) if side == "L" else (25.3, 27.3)
-    v = vol(cover, under.intersect(G.box(x0, C.TAB_Y[0], x1, C.TAB_Y[1], -1, 10)))
+    v = vol(cover, under.intersect(G.box(x0, TY[0], x1, TY[1], -1, 10)))
     check(f"tab {side}: hook under the board edge ({C.CATCH} mm)", v > 0.05, f"{v:.3f} mm3")
     # room for it to swing out past the board edge: nothing outside the tab
     xo0, xo1 = (C.OUTER[0] - 1.0, C.OUTER[0] + C.WALL - C.TAB_T_ROOT - 0.01) if side == "L" else \
         (C.mx(C.OUTER[0] + C.WALL - C.TAB_T_ROOT - 0.01), C.mx(C.OUTER[0] - 1.0))
-    v = vol(cover, G.box(xo0, C.TAB_Y[0], xo1, C.TAB_Y[1], C.TAB_BOTTOM, C.Z_ROOF_IN - 0.05))
+    v = vol(cover, G.box(xo0, TY[0], xo1, TY[1], C.TAB_BOTTOM, C.Z_ROOF_IN - 0.05))
     check(f"tab {side}: free to bend outward", v < 1e-3, f"{v:.4f} mm3")
 # microSD slot: nothing over it, at any height (the card goes in from above)
 near = M.near.translate((0, 0, 0))
@@ -87,7 +96,8 @@ old = peak_strain(0.86, 0.86, 6.3, 0.46)          # measured from the original 3
 new = peak_strain(C.TAB_T_ROOT, C.TAB_T_TIP, L_new, C.CATCH)
 print(f"INFO  tab bending while it snaps over the board: original {old * 100:.2f}% "
       f"(plus a square inside corner), this one {new * 100:.2f}% (round-topped groove)")
-print(f"INFO  tab width: original 3.85 mm, this one {C.TAB_Y[1] - C.TAB_Y[0]:.2f} mm")
+print(f"INFO  tab width: original 3.85 mm, these {C.TAB_Y['L'][1] - C.TAB_Y['L'][0]:.1f} (left) and "
+      f"{C.TAB_Y['R'][1] - C.TAB_Y['R'][0]:.1f} mm (right)")
 check("tabs bend less than the original's", new < 0.8 * old, f"{new * 100:.2f}%")
 bb = cover.val().BoundingBox()
 print(f"INFO  cover {bb.xlen:.2f} x {bb.ylen:.2f}")
