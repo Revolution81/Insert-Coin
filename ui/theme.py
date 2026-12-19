@@ -603,6 +603,16 @@ def text_field(d, box, value, pos, frame=0, masked=False, peek=False):
         d.rectangle((x0 + 2, y0 + 2, x0 + 3, y1 - 1), fill=PAL["gold_dk"])
 
 
+def fit_px(s: str, max_px: int, font=None) -> str:
+    """s as it is if it fits in max_px, else cut and ended with "..."."""
+    font = font or BODY
+    if font.width(s) <= max_px:
+        return s
+    while s and font.width(s + "...") > max_px:
+        s = s[:-1]
+    return s.rstrip() + "..." if s else ""
+
+
 def list_view(img, d, box, rows, selected, frame=0, title=None, row_h=14,
               empty="Nothing here yet"):
     """Scrolling list in a window. rows: [(left, right, color)] where color
@@ -624,7 +634,8 @@ def list_view(img, d, box, rows, selected, frame=0, title=None, row_h=14,
             d.rectangle((x0 + 4, y - 3, x1 - 8, y + 9), fill=PAL["win_bot"])
             cursor(img, (x0 + 6, y), frame)
         text(d, (x0 + 18, y), left, BODY, "white" if sel else "light")
-        if right:
+        if right:                      # as much as fits beside the left text
+            right = fit_px(right, (x1 - 14) - (x0 + 18 + BODY.width(left) + 10))
             text(d, (x1 - 14, y), right, BODY, color or "grey", align="right")
     if len(rows) > visible:
         track = (x1 - 6, y0 + 6, x1 - 5, y1 - 6)

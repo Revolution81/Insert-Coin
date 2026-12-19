@@ -784,7 +784,7 @@ def history_screen(app, selected=0):
         status = "PENDING" if not tx.confirmed else (
             t.ago_short(time.time() - tx.timestamp) if tx.timestamp else "OK")
         items.append((fmt_sats(tx.delta, True), lambda app, tx=tx: tx_detail(app, tx),
-                      label[:12] if label else status,
+                      label or status,          # the list fits it to the row
                       "cyan" if not tx.confirmed else ("light" if label else "grey")))
     if items:
         if store():

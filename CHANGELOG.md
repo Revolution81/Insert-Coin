@@ -34,6 +34,10 @@ Newest first. Version numbers follow `core/version.py`; every release is signed 
   destroyed", not "Locked to another card's seed". The device can't tell
   the two apart.
 - The M5 chip's row is called UNBIND CHIP too. It was always rebindable.
+- **HISTORY shows a transaction's whole label when it fits** ("Consolidation"
+  lost only its last letter to a 12-letter cut). Lists now fit the
+  right-hand text to the room beside the amount and end it with "..." only
+  when it really doesn't fit.
 - Not yet tried on a real chip. Chip #1 can't be used for it, so it needs
   another blank chip or the PCB board's.
 
