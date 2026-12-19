@@ -44,8 +44,14 @@ Newest first. Version numbers follow `core/version.py`; every release is signed 
   lost only its last letter to a 12-letter cut). Lists now fit the
   right-hand text to the room beside the amount and end it with "..." only
   when it really doesn't fit.
-- Not yet tried on a real chip. Chip #1 can't be used for it, so it needs
-  another blank chip or the PCB board's.
+- **Confirmed on the device (18 Dec, a fresh blank chip on the top
+  header):** DRY RUN, SET UP CHIP, everyday unlock and sending, wrong PINs,
+  missing chip (pulled while on and off), CHANGE PIN, and **UNBIND then SET
+  UP CHIP again, five times, with no tries used**. So the real chip agrees
+  with the device's working-out of the rolled pairing secret. One earlier
+  unbind ended with "the chip wasn't fully reset" (the screen fixed below).
+  Its boot log was lost to a restart, so the cause is unknown; SET UP CHIP
+  bound the chip again afterwards. Still to do: the copied-card test.
 
 ## 0.9.19: card accounts checked field by field (outside review)
 

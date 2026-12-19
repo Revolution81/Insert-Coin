@@ -279,7 +279,9 @@ searches the whole card for the words, keys and addresses in plain text.
 ## 10c. Blank chip #1: the sacrificial test (0.9.6)
 
 (18 Dec: chip #1 was destroyed by 0.9.19's STOP USING IT before this list
-was finished. Run it on the next blank chip with 0.9.20 or later.)
+was finished. The next blank chip on 0.9.20 passed everything except the
+copied-card step, not yet run, and the TRY LIMIT TEST, deliberately not
+run on a chip that will be kept.)
 
 Chip #1 is used up by this test, on purpose. Use a **spare SD card** with
 the full image and a **test wallet** (made-up words, no funds). The chip
