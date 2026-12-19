@@ -30,7 +30,7 @@ def test_unbind_releases_the_chip_and_keeps_it_usable(tmp_path):
     v, plug = bound(tmp_path)
     old = v._read()["bc"]["pairing"]
     secret_before = bytes(plug.sim.data[L.SECRET])
-    v.unbind_chip(PIN)
+    assert v.unbind_chip(PIN) == {"chip_reset": True}
     assert not v.info()["secure_chip"]
     rec = v.released_chip()
     assert rec and rec["released"] and "old" not in rec
@@ -130,8 +130,7 @@ def test_roll_cut_off_before_the_chip_took_it(tmp_path, monkeypatch):
         save(os.urandom(32))
         raise ChipError("power cut")
     monkeypatch.setattr(B.BlankChip, "roll_pairing", cut)
-    with pytest.raises(VaultError, match="wasn't fully reset"):
-        v.unbind_chip(PIN)
+    assert v.unbind_chip(PIN) == {"chip_reset": False, "step": "new pairing secret"}
     monkeypatch.undo()
     rec = json.load(open(v.pending_path))
     assert rec["released"] and rec.get("old")
@@ -199,8 +198,7 @@ def test_unbind_cut_off_before_the_chip_was_reset(tmp_path, monkeypatch):
     def cut(self, pin_key):
         raise ChipError("unplugged")
     monkeypatch.setattr(B.BlankChip, "release", cut)
-    with pytest.raises(VaultError, match="wasn't fully reset"):
-        v.unbind_chip(PIN)
+    assert v.unbind_chip(PIN) == {"chip_reset": False, "step": "reset (PIN and SECRET)"}
     monkeypatch.undo()
     assert v.unlock(PIN).mnemonic == WORDS.strip()    # PIN alone
     v.bind_blank_chip(PIN, plug.chip)

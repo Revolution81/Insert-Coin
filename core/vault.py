@@ -727,7 +727,7 @@ class Vault:
             "m": u.mnemonic, "pp": u.passphrase, "kind": "real"})
         _atomic_write(self.path, json.dumps(body).encode())
 
-    def unbind_chip(self, pin: str, destroy: bool = False) -> None:
+    def unbind_chip(self, pin: str, destroy: bool = False) -> dict:
         """Back to the PIN alone.
 
         A blank chip is released, not ended (UNBIND CHIP): its SECRET is
@@ -743,7 +743,7 @@ class Vault:
         binds it again with the same PIN."""
         u = self.unlock(pin)
         if u.decoy:
-            return
+            return {}
         body = self._read()
         rec = body.get("bc")
         chip = self._bc(rec) if rec else None          # ChipMissing: nothing has changed
@@ -766,15 +766,17 @@ class Vault:
             "m": u.mnemonic, "pp": u.passphrase, "kind": "real"})
         _atomic_write(self.path, json.dumps(body).encode())
         if chip is None:
-            return
+            return {}
         if destroy:                            # only once the seed no longer needs it
             try:
                 chip.brick()
             except Exception:  # noqa: BLE001 - unplugged: its pairing is gone from the card anyway
                 pass
-            return
+            return {}
+        step = "reset (PIN and SECRET)"
         try:
             chip.release(pin_key)
+            step = "new pairing secret"
 
             def save(new: bytes) -> None:      # both, until the chip has taken one
                 _atomic_write(self.pending_path, json.dumps(dict(
@@ -782,8 +784,11 @@ class Vault:
             new = chip.roll_pairing(save)
             _atomic_write(self.pending_path, json.dumps(dict(release, pairing=_b64(new))).encode())
         except Exception as e:  # noqa: BLE001 - the seed is safe either way; say so
-            raise VaultError("Unbound: your seed uses the PIN alone. The chip wasn't fully "
-                             "reset; SET UP CHIP can still bind it again") from e
+            import sys
+            print(f"chip: unbind: {step} didn't finish: {type(e).__name__}: {e}",
+                  file=sys.stderr, flush=True)
+            return {"chip_reset": False, "step": step}
+        return {"chip_reset": True}
 
     def released_chip(self) -> dict | None:
         """The chip this card unbound and can set up again (serial tag), or None."""

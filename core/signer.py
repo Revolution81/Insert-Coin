@@ -420,9 +420,9 @@ class Signer:
         """UNBIND CHIP: the seed goes back to the PIN alone. A blank chip is
         released (this card can SET UP CHIP with it again); the M5 chip is
         simply no longer used."""
-        self.vault.unbind_chip(pin)
+        done = self.vault.unbind_chip(pin)
         self._duress = False
-        return self.chip_status()
+        return dict(self.chip_status(), **(done or {}))
 
     def destroy_chip(self, pin: str) -> dict:
         """DESTROY CHIP (the screens asked twice): the blank chip can never be

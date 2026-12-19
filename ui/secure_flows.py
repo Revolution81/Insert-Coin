@@ -205,6 +205,9 @@ def _pin_job(c, title, label, work, done, note="", prompt="YOUR PIN"):
             c.fail(err)                      # the app takes it from here
         elif isinstance(err, ChipMissing):
             scr.error = "Secure chip not connected"
+        elif len(str(err)) > 40:             # too long for the PIN screen's line
+            scr.error = "See the message"
+            c.push(MessageScreen(title, [str(err)], border="red"))
         else:
             scr.error = str(err)[:40]
 
@@ -1489,13 +1492,26 @@ def unbind_chip(c):
     """UNBIND CHIP: the seed goes back to the PIN alone; a blank chip stays
     usable (SET UP CHIP binds it again from this card)."""
     blank = c.signer.status().get("blank_chip")
+
+    def done(c, st):
+        if not blank:
+            c.finish(st)
+        elif st.get("chip_reset") is False:
+            _final(c, MessageScreen("CHIP UNBOUND", [
+                "Your seed uses the PIN alone.",
+                "",
+                "But the chip's " + str(st.get("step", "reset")),
+                "didn't finish. SET UP CHIP",
+                "can still bind it again. The",
+                "boot log says what happened."], border="orange"), st)
+        else:
+            _final(c, MessageScreen("CHIP UNBOUND", [
+                "Your seed uses the PIN alone.",
+                "The chip is free: SET UP CHIP",
+                "binds it again, from this",
+                "card (even after a WIPE)."], border="cyan"), st)
     _pin_job(c, "UNBIND CHIP", "UNBINDING...", lambda pin: c.signer.unbind_chip(pin=pin),
-             lambda c, st: _final(c, MessageScreen("CHIP UNBOUND", [
-                 "Your seed uses the PIN alone.",
-                 "The chip is free: SET UP CHIP",
-                 "binds it again, from this",
-                 "card (even after a WIPE)."], border="cyan"), st) if blank
-             else c.finish(st), note="The chip stays usable")
+             done, note="The chip stays usable")
 
 
 def destroy_chip(c):

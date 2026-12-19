@@ -34,6 +34,12 @@ Newest first. Version numbers follow `core/version.py`; every release is signed 
   destroyed", not "Locked to another card's seed". The device can't tell
   the two apart.
 - The M5 chip's row is called UNBIND CHIP too. It was always rebindable.
+- An unbind whose chip step doesn't finish (seen 18 Dec on a real chip)
+  now ends on a CHIP UNBOUND screen. It says the seed uses the PIN alone
+  and names the chip step that didn't finish, which the boot log records
+  too ("chip: unbind: ..."). Before, it was a red line cut off at 40
+  letters on the PIN screen. Any PIN-screen error too long for its line
+  now opens in full.
 - **HISTORY shows a transaction's whole label when it fits** ("Consolidation"
   lost only its last letter to a 12-letter cut). Lists now fit the
   right-hand text to the room beside the amount and end it with "..." only
