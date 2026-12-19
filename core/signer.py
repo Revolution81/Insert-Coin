@@ -177,7 +177,7 @@ class Signer:
         if use_chip not in (True, False, "blank"):
             raise SignerError("bad use_chip")
         if use_chip == "blank":                    # PERMANENT for the chip (the screen said so)
-            blank = self._blank_chip(allow_guard=os.path.exists(self.vault.pending_path))
+            blank = self._blank_chip(allow_guard=self.vault.setup_resumable())
             if blank is None:
                 raise SignerError("no blank chip found")
         elif use_chip:
@@ -273,11 +273,11 @@ class Signer:
         st = dict(st)
         tag = self.vault.chip_tag() if self.vault.exists() else None
         st["in_use"] = tag is not None
-        st["setup_pending"] = os.path.exists(self.vault.pending_path)   # cut short, or unbound
-        rel = self.vault.released_chip()                                # unbound: set up again
-        st["chip_released"] = bool(rel) and any(
+        rel = self.vault.released_chips()                               # unbound: set up again
+        st["setup_pending"] = os.path.exists(self.vault.pending_path) or bool(rel)
+        st["chip_released"] = any(
             f.get("serial") and hashlib.sha256(bytes.fromhex(f["serial"])).hexdigest()[:16]
-            == rel["serial"] for f in st.get("found", []) or [st])
+            in rel for f in st.get("found", []) or [st])
         if tag is not None:
             st["blank_chip"] = bool(self.vault.info().get("blank_chip"))
             mine = [f for f in st.get("found", []) if f.get("serial")
@@ -306,7 +306,7 @@ class Signer:
         guard (core/vault.py bind_blank_chip). Run again after a power cut
         with the same PIN, it carries on."""
         from .hw import blank_chip
-        chip = self._blank_chip(allow_guard=os.path.exists(self.vault.pending_path))
+        chip = self._blank_chip(allow_guard=self.vault.setup_resumable())
         if chip is None:
             raise SignerError("no blank chip found")
         try:
@@ -429,15 +429,16 @@ class Signer:
         used again, by any wallet. Bound to the seed: the seed goes back to
         the PIN alone first. Unbound by this card: just ended."""
         if self.vault.exists() and self.vault.info().get("blank_chip"):
-            self.vault.unbind_chip(pin, destroy=True)
-        elif self.vault.released_chip() is not None:
+            done = self.vault.unbind_chip(pin, destroy=True) or {"destroyed": True}
+        elif self.vault.released_chips():
             if self.vault.exists():
                 self.vault.unlock(pin)              # proves the PIN (and counts a try)
-            self.vault.destroy_released_chip()
+            self.vault.destroy_released_chip()      # not reached: raises, nothing claimed
+            done = {"destroyed": True}
         else:
             raise SignerError("no blank chip to destroy")
         self._duress = False
-        return self.chip_status()
+        return dict(self.chip_status(), **done)
 
     # ------------------------------------------------------------- duress
     def set_duress(self, pin: str, duress_pin: str, erase_real: bool = False) -> None:
@@ -459,9 +460,10 @@ class Signer:
         (spending policy, cap, multisig wallets, account rules, timers)."""
         self.lock()
         self._login = None
-        released = self.vault.released_chip()        # an unbound chip outlives the wallet
         self.vault.wipe()
         for path in glob.glob(os.path.join(self.dir, "*")):
+            if os.path.basename(path).startswith("chip-released-"):
+                continue                    # an unbound chip outlives the wallet: never touched
             if os.path.isfile(path) and not os.path.islink(path):
                 try:
                     size = os.path.getsize(path)
@@ -482,8 +484,6 @@ class Signer:
                     os.remove(path)
                 except OSError:
                     pass
-        if released is not None:
-            self.vault.keep_released(released)
 
     # ------------------------------------------------------------ wipe PIN
     def _is_bypass(self, candidate: str) -> bool:

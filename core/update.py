@@ -129,6 +129,19 @@ def normalise(rel: str, data: bytes) -> tuple[bytes, int]:
     return data, (0o755 if data.startswith(b"#!") else 0o644)
 
 
+def _git_commit(src: str) -> str:
+    """Short commit of src, with "-dirty" for uncommitted changes; "" outside git."""
+    import subprocess
+    try:
+        sha = subprocess.run(["git", "-C", src, "rev-parse", "--short=7", "HEAD"],
+                             capture_output=True, text=True, timeout=10, check=True).stdout.strip()
+        dirty = subprocess.run(["git", "-C", src, "status", "--porcelain", "--untracked-files=no"],
+                               capture_output=True, text=True, timeout=10).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return sha + ("-dirty" if dirty else "")
+
+
 def build(src: str, out_dir: str, version: str = VERSION) -> tuple[str, str]:
     """Deterministic tarball. Returns (path, sha256)."""
     vtuple(version)
@@ -136,6 +149,14 @@ def build(src: str, out_dir: str, version: str = VERSION) -> tuple[str, str]:
     path = os.path.join(out_dir, file_name(version))
     raw = io.BytesIO()
     with tarfile.open(fileobj=raw, mode="w", format=tarfile.USTAR_FORMAT) as tar:
+        commit = _git_commit(src)
+        if commit:                        # shown on ABOUT; same commit, same file
+            data = (commit + "\n").encode()
+            info = tarfile.TarInfo(f"czwallet-{version}/BUILD")
+            info.size, info.mtime, info.mode = len(data), EPOCH, 0o644
+            info.uid = info.gid = 0
+            info.uname = info.gname = ""
+            tar.addfile(info, io.BytesIO(data))
         for rel in collect(src):
             full = os.path.join(src, *rel.split("/"))
             with open(full, "rb") as f:

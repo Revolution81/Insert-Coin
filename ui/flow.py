@@ -30,7 +30,7 @@ from .qrscreens import AnimatedQRScreen, ScanScreen
 from .widgets import (ConfirmScreen, MenuScreen, MessageScreen, Screen, TextInputScreen,
                       fmt_btc, fmt_sats, groups)
 
-from core.version import VERSION  # noqa: E402
+from core.version import COMMIT, VERSION  # noqa: E402
 from core.edition import SAVINGS_ONLY, store  # noqa: E402
 
 
@@ -1517,7 +1517,8 @@ def settings_screen(app, at: str | None = None):
     def about(app):
         from .title import edition
         name = {"spending": "Spending Edition", "savings": "Savings Edition"}.get(edition())
-        app.push(MessageScreen("ABOUT", [f"Insert Coin {VERSION}"] + ([name] if name else []) + [
+        build = f"Insert Coin {VERSION}" + (f" ({COMMIT})" if COMMIT else "")
+        app.push(MessageScreen("ABOUT", [build] + ([name] if name else []) + [
                                          f"Network {app.settings.network}",
                                          f"Fingerprint {app.fingerprint}",
                                          f"Server {app.settings.server[:28]}"]))

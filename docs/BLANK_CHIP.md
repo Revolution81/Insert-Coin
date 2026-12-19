@@ -86,9 +86,9 @@ checked on test chip #1 after its lock, before chip #2 is touched:
   unlock, whichever file the chip's PIN opens wins.
 - **Unbinding keeps the chip** (UNBIND CHIP, 0.9.20; blank_chip.release
   and roll_pairing):
-  1. A release record goes to the card first (`chip-pairing.pending`,
-     marked released, still holding the old pairing secret), then the seed
-     file without the chip.
+  1. A release record goes to the card first (`chip-released-<tag>.json`,
+     one per chip, still holding the old pairing secret), then the seed
+     file without the chip. WIPE never touches these files.
   2. The chip's SECRET is overwritten with random bytes and its PIN slot
      goes back to zeros.
   3. The pairing secret is rolled with DeriveKey. The device sees the

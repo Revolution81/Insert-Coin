@@ -2,6 +2,39 @@
 
 Newest first. Version numbers follow `core/version.py`; every release is signed (see `tools/release.py`).
 
+## 0.9.21: unbound chips can't be lost; a failed destroy says so
+
+From an outside review (ChatGPT) of 0.9.20, each point checked against
+the code and confirmed.
+- **Each unbound chip has its own record**, `chip-released-<tag>.json`,
+  never shared with a setup in progress (0.9.20 used `chip-pairing.pending`
+  for both).
+  - **WIPE no longer deletes and rewrites it.** A power cut in that gap
+    would have lost the chip the way chip #1 was lost. Neither the vault's
+    nor the signer's wipe touches these files at all.
+  - **Setting up a different chip can't overwrite it**, so several unbound
+    chips can each be set up again later.
+  - A 0.9.20 record is moved over automatically.
+- **DESTROY CHIP on a bound chip that isn't reached** no longer shows "CHIP
+  DESTROYED". It shows NOT DESTROYED (the seed uses the PIN alone, the chip
+  still works, plug it in and DESTROY again) and keeps a record so that
+  second try works. Before, the failure was swallowed.
+- **ABOUT shows the build's git commit**, as in "Insert Coin 0.9.21
+  (ea0b60f)". `tools/release.py build` writes it into the update file as
+  BUILD. Builds stay reproducible: the same commit gives the same file.
+- **The updater only installs a higher version**, so changes after a
+  version is installed need the next number. That's why this is 0.9.21:
+  it also carries 0.9.20's last two fixes (HISTORY labels, the unbind
+  result screen).
+- **Boot log** (a full image or reinstall is needed, since updates don't
+  replace system services): the previous boot's log is kept as
+  `insert-coin-bootlog-previous.txt`, and the secure chip lines are
+  gathered near the top.
+- Tests: multiple chips, WIPE never touching the record, the signer's wipe,
+  the failed destroy, migration from 0.9.20. 934 pass.
+- Still open: the TAPSIGNER derive signature (not relied on; the account
+  checks are).
+
 ## 0.9.20: UNBIND CHIP keeps the chip; DESTROY CHIP is its own choice
 
 - **Found 18 Dec on the device: STOP USING IT destroyed the blank chip.**

@@ -1518,12 +1518,20 @@ def destroy_chip(c):
     """DESTROY CHIP: the second of two confirmations (the first was on the
     hardware menu), here on the signer's own screen, then the PIN."""
     def go(c):
+        def done(c, st):
+            if st.get("destroyed") is False:     # the chip wasn't reached: say so
+                _final(c, MessageScreen("NOT DESTROYED", [
+                    "Your seed uses the PIN alone,",
+                    "but the chip wasn't reached",
+                    "and still works. Plug it in",
+                    "and choose DESTROY CHIP again."], border="orange"), st)
+            else:
+                _final(c, MessageScreen("CHIP DESTROYED", [
+                    "The chip can never be used",
+                    "again. Your seed uses the",
+                    "PIN alone."], border="red"), st)
         _pin_job(c, "DESTROY CHIP", "DESTROYING CHIP...",
-                 lambda pin: c.signer.destroy_chip(pin=pin),
-                 lambda c, st: _final(c, MessageScreen("CHIP DESTROYED", [
-                     "The chip can never be used",
-                     "again. Your seed uses the",
-                     "PIN alone."], border="red"), st),
+                 lambda pin: c.signer.destroy_chip(pin=pin), done,
                  note="Destroys the chip for good")
     c.push(ConfirmScreen("REALLY DESTROY?", [
         "LAST CHANCE. The chip will",

@@ -384,7 +384,7 @@ class Vault:
                                          {"m": mnemonic, "pp": passphrase, "kind": "real"})
         _atomic_write(self.path, json.dumps(body).encode())
         if blank_chip is not None:
-            os.remove(self.pending_path)
+            self._setup_done(body["bc"]["serial"])
         self._set_tries(0)
 
     # ----------------------------------------------------------- unlock
@@ -632,7 +632,7 @@ class Vault:
         body["slots"][u.slot] = self._seal(_hmac(secret, BC_KEY_LABEL + argon), body, u.slot, {
             "m": u.mnemonic, "pp": u.passphrase, "kind": "real"})
         _atomic_write(self.path, json.dumps(body).encode())
-        os.remove(self.pending_path)
+        self._setup_done(bc["serial"])
 
     def _bc_setup(self, pin: str, chip):
         """Set the chip up (or carry on after a cut). The pairing secret and
@@ -643,12 +643,14 @@ class Vault:
         from .hw import blank_chip
         os.makedirs(self.dir, mode=0o700, exist_ok=True)
         tag = hashlib.sha256(chip.serial()).hexdigest()[:16]
-        pending = None
-        try:
-            with open(self.pending_path) as f:
-                pending = json.load(f)
-        except (OSError, ValueError):
-            pass
+        self._migrate_released()
+        pending = self.released_chip(tag)       # a chip this card unbound: its own record
+        if pending is None:
+            try:
+                with open(self.pending_path) as f:
+                    pending = json.load(f)
+            except (OSError, ValueError):
+                pass
         if not pending or pending.get("serial") != tag:
             pending = {"serial": tag, "pairing": _b64(secrets.token_bytes(32)),
                        "salt": _b64(secrets.token_bytes(16))}
@@ -748,13 +750,14 @@ class Vault:
         rec = body.get("bc")
         chip = self._bc(rec) if rec else None          # ChipMissing: nothing has changed
         pin_key = _hmac(_argon(pin, body["kdf"]), BC_PIN_LABEL) if rec else None
-        if chip is not None and not destroy:
+        if chip is not None:
             # the seed's own salt: cut off before the chip's PIN is cleared, SET
             # UP CHIP must send the chip the PIN key it already knows (a new
             # salt would make every try "wrong" and use the chip up)
             release = {"serial": rec["serial"], "pairing": rec["pairing"],
                        "salt": body["kdf"]["salt"], "released": True}
-            _atomic_write(self.pending_path, json.dumps(release).encode())
+            if not destroy:
+                self._save_released(release)
         if chip is not None:
             body.pop("bc")
             body["kdf"] = dict(body["kdf"], salt=_b64(secrets.token_bytes(16)))
@@ -770,19 +773,22 @@ class Vault:
         if destroy:                            # only once the seed no longer needs it
             try:
                 chip.brick()
-            except Exception:  # noqa: BLE001 - unplugged: its pairing is gone from the card anyway
-                pass
-            return {}
+                return {"destroyed": True}
+            except Exception as e:  # noqa: BLE001 - not reached: keep a record so it can be
+                import sys          # destroyed later (it still has the old PIN and secret)
+                print(f"chip: destroy didn't reach the chip: {type(e).__name__}: {e}",
+                      file=sys.stderr, flush=True)
+                self._save_released(dict(release, destroy_failed=True))
+                return {"destroyed": False}
         step = "reset (PIN and SECRET)"
         try:
             chip.release(pin_key)
             step = "new pairing secret"
 
             def save(new: bytes) -> None:      # both, until the chip has taken one
-                _atomic_write(self.pending_path, json.dumps(dict(
-                    release, pairing=_b64(new), old=release["pairing"])).encode())
+                self._save_released(dict(release, pairing=_b64(new), old=release["pairing"]))
             new = chip.roll_pairing(save)
-            _atomic_write(self.pending_path, json.dumps(dict(release, pairing=_b64(new))).encode())
+            self._save_released(dict(release, pairing=_b64(new)))
         except Exception as e:  # noqa: BLE001 - the seed is safe either way; say so
             import sys
             print(f"chip: unbind: {step} didn't finish: {type(e).__name__}: {e}",
@@ -790,27 +796,76 @@ class Vault:
             return {"chip_reset": False, "step": step}
         return {"chip_reset": True}
 
-    def released_chip(self) -> dict | None:
-        """The chip this card unbound and can set up again (serial tag), or None."""
+    # --------------------------------------------------- unbound chips
+    # Each chip this card unbound has its own record, chip-released-<tag>.json
+    # (its pairing secret and salt): a WIPE never touches them, and setting up
+    # another chip can't overwrite them. (0.9.20 kept one in
+    # chip-pairing.pending; _migrate_released moves it.)
+    def _released_path(self, tag: str) -> str:
+        return os.path.join(self.dir, f"chip-released-{tag}.json")
+
+    def _save_released(self, rec: dict) -> None:
+        os.makedirs(self.dir, mode=0o700, exist_ok=True)
+        _atomic_write(self._released_path(rec["serial"]), json.dumps(rec).encode())
+
+    def _migrate_released(self) -> None:
         try:
             with open(self.pending_path) as f:
                 rec = json.load(f)
         except (OSError, ValueError):
-            return None
-        return rec if rec.get("released") else None
+            return
+        if rec.get("released"):
+            self._save_released(rec)
+            os.remove(self.pending_path)
 
-    def destroy_released_chip(self) -> None:
-        """DESTROY CHIP on a chip this card unbound: roll its pairing secret
-        away (no one can use it again) and forget it."""
+    def released_chips(self) -> dict:
+        """{serial tag: record} for every chip this card unbound."""
+        import glob
+        self._migrate_released()
+        out = {}
+        for path in glob.glob(os.path.join(self.dir, "chip-released-*.json")):
+            try:
+                with open(path) as f:
+                    rec = json.load(f)
+                out[rec["serial"]] = rec
+            except (OSError, ValueError, KeyError):
+                continue
+        return out
+
+    def released_chip(self, tag: str) -> dict | None:
+        return self.released_chips().get(tag)
+
+    def setup_resumable(self) -> bool:
+        """A setup cut short, or a chip this card unbound: SET UP CHIP may
+        work on a chip that's already locked."""
+        return os.path.exists(self.pending_path) or bool(self.released_chips())
+
+    def _setup_done(self, tag: str) -> None:
+        """The chip is bound: its pending and unbound records go."""
+        for p in (self.pending_path, self._released_path(tag)):
+            try:
+                os.remove(p)
+            except FileNotFoundError:
+                pass
+
+    def destroy_released_chip(self, tag: str | None = None) -> None:
+        """DESTROY CHIP on a chip this card unbound (the one plugged in, or
+        the one named): roll its pairing secret away (no one can use it
+        again), then forget it. Not reached: nothing changes."""
         from .hw import blank_chip
-        rec = self.released_chip()
-        if rec is None:
+        recs = self.released_chips()
+        for t in ([tag] if tag else list(recs)):
+            if t not in recs:
+                continue
+            chip = self._find(t)
+            if chip is None:
+                continue
+            blank_chip.BlankChip(chip).brick()
+            os.remove(self._released_path(t))
+            return
+        if not recs:
             raise VaultError("no unbound chip on this card")
-        chip = self._find(rec["serial"])
-        if chip is None:
-            raise ChipMissing("the secure chip isn't connected")
-        blank_chip.BlankChip(chip).brick()
-        os.remove(self.pending_path)
+        raise ChipMissing("the secure chip isn't connected")
 
     def _pending_pairing(self, chip, pending: dict) -> bytes:
         """The pairing secret the chip knows: the record's, or the one before
@@ -827,9 +882,9 @@ class Vault:
         """Overwrite then delete. (SD cards remap blocks, so overwriting is
         best effort; the file is useless without the PIN anyway.) A blank
         chip bound to this seed is ended first, so no copy of the card can use
-        it either. A chip this card unbound guards nothing: its record stays,
-        so the next wallet can SET UP CHIP with it (DESTROY CHIP ends it)."""
-        released = self.released_chip()
+        it either. A chip this card unbound guards nothing: its record
+        (chip-released-*.json) is never touched, so the next wallet can SET
+        UP CHIP with it (DESTROY CHIP ends it)."""
         if self.exists():
             self.end_chip()
         for p in (self.path, self.new_path, self.pending_path, self.tries_path):
@@ -840,10 +895,3 @@ class Vault:
                     f.flush()
                     os.fsync(f.fileno())
                 os.remove(p)
-        if released is not None:
-            self.keep_released(released)
-
-    def keep_released(self, rec: dict) -> None:
-        """Write an unbound chip's record back (after a wipe)."""
-        os.makedirs(self.dir, mode=0o700, exist_ok=True)
-        _atomic_write(self.pending_path, json.dumps(rec).encode())

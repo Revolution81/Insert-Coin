@@ -18,6 +18,11 @@ from tests.test_blank_chip_vault import NEW, PIN, WORDS, Plug, bound
 OTHER_WORDS = "zoo " * 11 + "wrong"
 
 
+def _rel(v):
+    """The one unbound chip's record (these tests have one chip)."""
+    return next(iter(v.released_chips().values()), None)
+
+
 def _pairs(plug, pairing_b64) -> bool:
     try:
         B.BlankChip(plug.chip, base64.b64decode(pairing_b64)).tries()
@@ -32,7 +37,7 @@ def test_unbind_releases_the_chip_and_keeps_it_usable(tmp_path):
     secret_before = bytes(plug.sim.data[L.SECRET])
     assert v.unbind_chip(PIN) == {"chip_reset": True}
     assert not v.info()["secure_chip"]
-    rec = v.released_chip()
+    rec = _rel(v)
     assert rec and rec["released"] and "old" not in rec
     assert not _pairs(plug, old)                      # every older copy of the card: locked out
     assert _pairs(plug, rec["pairing"])               # this card: still drives it
@@ -65,11 +70,11 @@ def test_the_chip_moves_to_a_new_wallet_after_wipe(tmp_path):
     v.unbind_chip(PIN)
     v.wipe()
     assert not v.exists()
-    assert v.released_chip() is not None              # an unbound chip outlives the wallet
+    assert _rel(v) is not None              # an unbound chip outlives the wallet
     v.create(NEW, OTHER_WORDS, "testnet", blank_chip=plug.chip)
     assert v.info()["blank_chip"]
     assert v.unlock(NEW).mnemonic == OTHER_WORDS.strip()
-    assert v.released_chip() is None
+    assert _rel(v) is None
 
 
 def test_a_copy_from_before_unbind_gets_nothing(tmp_path):
@@ -86,7 +91,7 @@ def test_a_copy_from_before_unbind_gets_nothing(tmp_path):
 def test_destroy_a_bound_chip(tmp_path):
     v, plug = bound(tmp_path)
     v.unbind_chip(PIN, destroy=True)
-    assert v.released_chip() is None
+    assert _rel(v) is None
     assert v.unlock(PIN).mnemonic == WORDS.strip()
     with pytest.raises(B.NotThisChip):                # nothing can set it up again
         v.bind_blank_chip(PIN, plug.chip)
@@ -95,9 +100,9 @@ def test_destroy_a_bound_chip(tmp_path):
 def test_destroy_an_unbound_chip(tmp_path):
     v, plug = bound(tmp_path)
     v.unbind_chip(PIN)
-    rec = v.released_chip()
+    rec = _rel(v)
     v.destroy_released_chip()
-    assert v.released_chip() is None
+    assert _rel(v) is None
     assert not _pairs(plug, rec["pairing"])
     with pytest.raises(B.NotThisChip):
         v.bind_blank_chip(PIN, plug.chip)
@@ -107,7 +112,7 @@ def test_wipe_while_bound_still_destroys_the_chip(tmp_path):
     v, plug = bound(tmp_path)
     pairing = v._read()["bc"]["pairing"]
     v.wipe()
-    assert v.released_chip() is None
+    assert _rel(v) is None
     assert not _pairs(plug, pairing)
 
 
@@ -117,7 +122,7 @@ def test_unbind_with_the_chip_unplugged_changes_nothing(tmp_path):
     with pytest.raises(ChipMissing):
         v.unbind_chip(PIN)
     plug.on = True
-    assert v.info()["blank_chip"] and v.released_chip() is None
+    assert v.info()["blank_chip"] and _rel(v) is None
     assert v.unlock(PIN).mnemonic == WORDS.strip()
 
 
@@ -132,7 +137,7 @@ def test_roll_cut_off_before_the_chip_took_it(tmp_path, monkeypatch):
     monkeypatch.setattr(B.BlankChip, "roll_pairing", cut)
     assert v.unbind_chip(PIN) == {"chip_reset": False, "step": "new pairing secret"}
     monkeypatch.undo()
-    rec = json.load(open(v.pending_path))
+    rec = _rel(v)
     assert rec["released"] and rec.get("old")
     assert v.unlock(PIN).mnemonic == WORDS.strip()    # the seed is safe: PIN alone
     v.bind_blank_chip(PIN, plug.chip)                 # and the chip binds again
@@ -155,7 +160,7 @@ def test_roll_reply_lost_after_the_chip_took_it(tmp_path, monkeypatch):
     monkeypatch.setattr(ATECC, "raw", raw)
     v.unbind_chip(PIN)
     monkeypatch.undo()
-    rec = v.released_chip()
+    rec = _rel(v)
     assert lost["n"] == 1 and "old" not in rec and _pairs(plug, rec["pairing"])
 
 
@@ -174,7 +179,7 @@ def test_roll_nonce_timed_out_tries_again(tmp_path, monkeypatch):
     monkeypatch.setattr(ATECC, "raw", raw)
     v.unbind_chip(PIN)
     monkeypatch.undo()
-    assert seen["n"] == 1 and _pairs(plug, v.released_chip()["pairing"])
+    assert seen["n"] == 1 and _pairs(plug, _rel(v)["pairing"])
 
 
 def test_released_chip_has_no_pin_to_guess(tmp_path):
@@ -183,7 +188,7 @@ def test_released_chip_has_no_pin_to_guess(tmp_path):
     v, plug = bound(tmp_path)
     v.unbind_chip(PIN)
     assert "bc" not in v._read()
-    rec = v.released_chip()
+    rec = _rel(v)
     with pytest.raises(B.WrongPin):                   # no PIN set: any key is wrong
         B.BlankChip(plug.chip, base64.b64decode(rec["pairing"])).change_pin(
             os.urandom(32), os.urandom(32))
@@ -204,3 +209,80 @@ def test_unbind_cut_off_before_the_chip_was_reset(tmp_path, monkeypatch):
     v.bind_blank_chip(PIN, plug.chip)
     assert v.info()["blank_chip"] and v.chip_tries() == (0, L.TRY_LIMIT)
     assert v.unlock(PIN).mnemonic == WORDS.strip()
+
+
+# --------------------------------------------------------------- 0.9.21
+def test_wipe_never_touches_the_unbound_record(tmp_path, monkeypatch):
+    """The record is never deleted and written back (a power cut in
+    between would have lost the chip): WIPE leaves the file alone."""
+    v, plug = bound(tmp_path)
+    v.unbind_chip(PIN)
+    path = v._released_path(_rel(v)["serial"])
+    real = os.remove
+
+    def remove(p, *a, **k):
+        assert os.path.abspath(p) != os.path.abspath(path), "WIPE removed the unbound record"
+        return real(p, *a, **k)
+    monkeypatch.setattr(os, "remove", remove)
+    v.wipe()
+    monkeypatch.undo()
+    assert os.path.exists(path) and _rel(v) is not None
+
+
+def test_signer_wipe_keeps_the_unbound_record(tmp_path):
+    from core.signer import Signer
+    v, plug = bound(tmp_path)
+    v.unbind_chip(PIN)
+    path = v._released_path(_rel(v)["serial"])
+    before = open(path, "rb").read()
+    s = Signer.__new__(Signer)
+    s.dir, s.vault, s._login = str(tmp_path), v, None
+    s.lock = lambda *a, **k: None
+    s.wipe_all()
+    assert open(path, "rb").read() == before
+
+
+def test_a_second_chip_does_not_overwrite_the_first(tmp_path):
+    """Unbind chip A, set up chip B: A's record must survive, and A can be
+    set up again later."""
+    v, plug_a = bound(tmp_path)
+    v.unbind_chip(PIN)
+    tag_a = _rel(v)["serial"]
+    plug_b = Plug()                              # its own random serial
+    v.chip_finder = lambda tag: (plug_a.chip if tag == tag_a else plug_b.chip)
+    v.bind_blank_chip(PIN, plug_b.chip)
+    assert v.info()["blank_chip"] and v.released_chip(tag_a) is not None
+    v.unbind_chip(PIN)                          # now both are unbound
+    assert len(v.released_chips()) == 2
+    v.bind_blank_chip(PIN, plug_a.chip)         # and A binds again
+    assert v.unlock(PIN).mnemonic == WORDS.strip()
+
+
+def test_destroy_of_a_bound_chip_that_isnt_reached_says_so(tmp_path, monkeypatch):
+    v, plug = bound(tmp_path)
+
+    def gone(self):
+        raise ChipError("unplugged")
+    monkeypatch.setattr(B.BlankChip, "brick", gone)
+    assert v.unbind_chip(PIN, destroy=True) == {"destroyed": False}
+    monkeypatch.undo()
+    rec = _rel(v)
+    assert rec and rec.get("destroy_failed")    # kept, so it can be destroyed later
+    assert v.unlock(PIN).mnemonic == WORDS.strip()
+    v.destroy_released_chip()                   # plugged back in: now it goes
+    assert _rel(v) is None
+    with pytest.raises(B.NotThisChip):
+        v.bind_blank_chip(PIN, plug.chip)
+
+
+def test_old_single_record_is_migrated(tmp_path):
+    """0.9.20 kept an unbound chip in chip-pairing.pending."""
+    v, plug = bound(tmp_path)
+    v.unbind_chip(PIN)
+    rec = _rel(v)
+    os.remove(v._released_path(rec["serial"]))
+    with open(v.pending_path, "w") as f:
+        json.dump(rec, f)
+    assert _rel(v)["pairing"] == rec["pairing"] and not os.path.exists(v.pending_path)
+    v.bind_blank_chip(PIN, plug.chip)
+    assert v.info()["blank_chip"]
