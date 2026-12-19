@@ -181,7 +181,7 @@ def chip_menu(app, m5: bool = True):
 
         if c.get("where") == "GROVE":                   # the watch only sees the side port
             items.append(_lock_row(app))
-        items.append(("STOP USING IT", stop, "", "red"))
+        items.append(("UNBIND CHIP", stop))
     elif state == "missing":
         info += ["Your seed needs the chip,", "but it isn't connected."]
     elif state == "blank":
@@ -194,21 +194,25 @@ def chip_menu(app, m5: bool = True):
         items.append(("DRY RUN", dry_run, "READ ONLY", "grey"))
         items.append(_setup_row(app))
         items.append(("ABOUT BLANK CHIPS", lambda app: app.push(MessageScreen("BLANK CHIP", [
-            "SET UP CHIP locks it for good",
-            "as your seed's PIN guard: a",
-            "copied SD card is useless",
-            "without it, and it allows 13",
-            "wrong PINs in a row, ever.",
-            "One chip, one seed: it can't",
-            "be set up again. Test with a",
-            "spare chip and a test wallet",
-            "first (docs/HARDWARE_TEST.md)."]))))
+            "SET UP CHIP makes it your",
+            "seed's PIN guard: a copied SD",
+            "card is useless without it,",
+            "and it allows 13 wrong PINs",
+            "in a row, ever. UNBIND CHIP",
+            "frees it to set up again;",
+            "DESTROY CHIP, WIPE, a 10th",
+            "wrong PIN and the TRY LIMIT",
+            "TEST end it for good."]))))
     elif state == "guard":
-        if c.get("half") or main.get("setup_pending"):
+        if main.get("chip_released"):
+            info += ["Unbound by this card: free.", "SET UP CHIP binds it again."]
+            items.append(_setup_row(app))
+            items.append(_destroy_row(app))
+        elif c.get("half") or main.get("setup_pending"):
             info += ["Setup was cut short.", "Run it again, same PIN."]
             items.append(_setup_row(app))
         else:
-            info += ["Locked to another card's", "seed: it can't be used here."]
+            info += ["Set up by another card, or", "destroyed: can't be used here."]
     elif state in ("unusable", "error"):
         info.append(str(c.get("error", ""))[:30])
     def rows():                                          # a row may be built fresh (its value)
@@ -224,6 +228,8 @@ def _setup_row(app):
                                                    "for that seed."]))
             return
         app.prompt("setup_chip_prompt", lambda app, st: (app.refresh_hardware(), _reopen(app)))
+    if app.hw.get("chip", {}).get("chip_released"):          # already ours: binding is undoable
+        return ("SET UP CHIP", go, "BINDS IT", "grey")
     return ("SET UP CHIP", go, "PERMANENT", "red")
 
 
@@ -242,15 +248,31 @@ def _guard_rows(app) -> list:
             app.push(MessageScreen("CHIP TRIES", lines, border="red" if not r["left"] else "light"))
         app.job("READING CHIP...", app.signer.chip_tries, shown)
 
-    def stop(app):
-        app.push(ConfirmScreen("STOP USING IT?", [
+    def unbind(app):
+        app.push(ConfirmScreen("UNBIND CHIP?", [
             "Your seed goes back to the",
-            "PIN alone. The chip is ended:",
-            "it can't be set up again."], lambda app: app.prompt(
-                "unbind_chip_prompt", lambda app, st: (app.refresh_hardware(), _reopen(app))),
-            danger=True))
+            "PIN alone. The chip is NOT",
+            "destroyed: SET UP CHIP can",
+            "bind it again from this card,",
+            "for this wallet or a new one."], lambda app: app.prompt(
+                "unbind_chip_prompt", lambda app, st: (app.refresh_hardware(), _reopen(app)))))
     return [("TRIES LEFT", tries), ("TEST CHIP", test_chip_menu), _lock_row(app),
-            ("STOP USING IT", stop, "", "red")]
+            ("UNBIND CHIP", unbind, "KEEPS CHIP", "grey"), _destroy_row(app)]
+
+
+def _destroy_row(app):
+    """DESTROY CHIP, asked twice: here, then again on the signer's screen."""
+    def destroy(app):
+        app.push(ConfirmScreen("DESTROY CHIP?", [
+            "PERMANENT. The chip is wiped",
+            "for good and can NEVER be",
+            "used again, by any wallet.",
+            "Your seed goes back to the",
+            "PIN alone. To keep the chip,",
+            "choose UNBIND CHIP instead."], lambda app: app.prompt(
+                "destroy_chip_prompt", lambda app, st: (app.refresh_hardware(), _reopen(app))),
+            danger=True))
+    return ("DESTROY CHIP", destroy, "PERMANENT", "red")
 
 
 def _lock_row(app):
@@ -276,8 +298,9 @@ TEST_STEPS = [
     "  PINs, put the copy back:",
     "  TRIES LEFT still 11.",
     "5 Change PIN, unlock with it.",
-    "6 TRY LIMIT TEST: ends chip.",
-    "7 WIPE from the unlock screen.",
+    "6 UNBIND, then SET UP again.",
+    "7 TRY LIMIT TEST: destroys it.",
+    "8 WIPE from the unlock screen.",
 ]
 
 
@@ -286,7 +309,7 @@ def test_chip_menu(app):
         ("HOW TO TEST", lambda app: app.push(MessageScreen("TEST CHIP", TEST_STEPS))),
         ("TRY LIMIT TEST", lambda app: app.prompt(
             "use_up_chip_prompt", lambda app, r: (app.refresh_hardware(), app.lock(full=True))),
-         "ENDS CHIP", "red"),
+         "DESTROYS IT", "red"),
     ], info=["Checks on a sacrificial chip", "before trusting one."]))
 
 

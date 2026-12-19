@@ -36,7 +36,7 @@ SAFE = {"status", "public_info", "account_info", "account_rules", "backup_tag", 
 PROMPTS = {"unlock_prompt", "create_prompt", "restore_prompt", "import_prompt",
            "shares_prompt", "sign_prompt", "words_prompt", "seedqr_prompt", "split_prompt",
            "cap_prompt", "change_pin_prompt", "wipe_prompt", "duress_prompt",
-           "bind_chip_prompt", "unbind_chip_prompt", "quick_unlock_prompt",
+           "bind_chip_prompt", "unbind_chip_prompt", "destroy_chip_prompt", "quick_unlock_prompt",
            "setup_chip_prompt", "use_up_chip_prompt", "wipe_used_up_prompt",
            "check_card_backup_prompt",
            "register_prompt", "address_prompt", "message_prompt",
@@ -174,6 +174,9 @@ class TrustedSigner:
 
     def unbind_chip_prompt(self):
         return self._ask("unbind_chip")
+
+    def destroy_chip_prompt(self):
+        return self._ask("destroy_chip")
 
     def check_card_backup_prompt(self, data: str, xfp: str):
         return self._ask("check_card_backup", data=data, xfp=xfp)

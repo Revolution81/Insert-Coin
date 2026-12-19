@@ -2,6 +2,41 @@
 
 Newest first. Version numbers follow `core/version.py`; every release is signed (see `tools/release.py`).
 
+## 0.9.20: UNBIND CHIP keeps the chip; DESTROY CHIP is its own choice
+
+- **Found 18 Dec on the device: STOP USING IT destroyed the blank chip.**
+  It rolled the chip's pairing secret to a random value nobody kept, so no
+  wallet could set the chip up again. Its confirmation only said "the chip
+  is ended", which didn't make clear the chip would be destroyed. Chip #1
+  was lost this way (it was the sacrificial test chip, and the test wallet
+  is fine).
+- **UNBIND CHIP** (was STOP USING IT): the seed goes back to the PIN alone and
+  the chip stays usable. The chip's SECRET is overwritten and its PIN
+  cleared. Its pairing secret is rolled to a new value only this card
+  keeps (DeriveKey with a nonce whose result the device works out, the
+  same maths as Microchip's datasheet and CryptoAuthLib). So **SET UP CHIP
+  binds it again**, for this wallet or a new one, even after a WIPE, while
+  every older copy of the card is locked out. The new secret goes to the
+  card before the chip takes it, and both are kept until it has. A power
+  cut anywhere leaves the seed opening with the PIN and the chip bindable.
+- **DESTROY CHIP**: a separate row, asked twice. First on the hardware menu,
+  then "REALLY DESTROY?" on the signer's own screen, both defaulting to NO,
+  both in plain words. Then the PIN. Works on a bound chip and on one this
+  card unbound.
+- Plain warnings wherever a chip can be destroyed:
+  - **WIPE** with a bound chip says the chip is DESTROYED too, and that
+    UNBIND CHIP keeps it.
+  - **The last PIN try** says "LAST TRY: next wipes seed + chip".
+  - **The TRY LIMIT TEST** says it destroys the chip.
+- A WIPE ends a chip only while it's bound to that seed. An unbound chip
+  guards nothing, so the next wallet can set it up.
+- A chip this card can't use now says "Set up by another card, or
+  destroyed", not "Locked to another card's seed". The device can't tell
+  the two apart.
+- The M5 chip's row is called UNBIND CHIP too. It was always rebindable.
+- Not yet tried on a real chip. Chip #1 can't be used for it, so it needs
+  another blank chip or the PCB board's.
+
 ## 0.9.19: card accounts checked field by field (outside review)
 
 From an outside review of 0.9.18 (17 Dec):

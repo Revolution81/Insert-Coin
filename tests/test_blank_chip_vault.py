@@ -176,7 +176,7 @@ def test_no_extra_pins_on_a_blank_chip(tmp_path):
     assert v.chip_tries() == (0, L.TRY_LIMIT)            # none of it asked the chip
 
 
-def test_unbind_goes_back_to_the_pin_and_ends_the_chip(tmp_path):
+def test_unbind_goes_back_to_the_pin_and_locks_out_old_copies(tmp_path):
     v, plug = bound(tmp_path)
     old = v._read()["bc"]
     v.unbind_chip(PIN)

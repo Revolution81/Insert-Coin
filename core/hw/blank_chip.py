@@ -228,6 +228,72 @@ class BlankChip:
                 raise ChipError("the secret didn't read back")
         return secret
 
+    # ------------------------------------------------------------- release
+    def release(self, pin_key: bytes) -> None:
+        """UNBIND: the chip stops guarding this seed but stays usable. The
+        SECRET is overwritten with random bytes (so no copy of the card can
+        ever open the seed with it) and the PIN slot goes back to zeros, as
+        on a freshly set-up chip, so SET UP CHIP can give it a new PIN and
+        a new SECRET later. Needs the right PIN (a wrong one: WrongPin).
+        Call roll_pairing afterwards so old card copies can't drive it."""
+        with self.chip.session():
+            self._pair_unlock()
+            digest = self._attempt_digest(pin_key)
+        with self.chip.session():
+            self._pair_unlock()
+            if not self._slot_holds(L.MAIN_PIN, digest):
+                raise WrongPin(-1)
+        with self.chip.session():
+            self._pair_unlock()
+            self._encrypted_write(L.SECRET, L.MAIN_PIN, digest, os.urandom(32))
+        with self.chip.session():
+            self._pair_unlock()
+            self._encrypted_write(L.MAIN_PIN, L.MAIN_PIN, digest, ZEROS)
+        with self.chip.session():
+            self._pair_unlock()
+            if not self._slot_holds(L.MAIN_PIN, ZEROS):
+                raise ChipError("the chip's PIN didn't clear")
+
+    def roll_pairing(self, save) -> bytes:
+        """Roll the pairing secret to a new value this device works out (the
+        chip mixes the old one with a random nonce whose result we see), so
+        only the card that keeps the new value can drive the chip; every
+        older copy of the card is locked out. save(new) is called before the
+        chip changes (keep both old and new until this returns: a cut in
+        between leaves the chip on one of the two). Returns the new secret."""
+        for _ in range(3):
+            new = None
+            try:
+                with self.chip.session():
+                    num_in = os.urandom(20)
+                    rand = self.chip.raw(OP_NONCE, 0x00, 0x0000, num_in)
+                    tk = P.nonce_tempkey(rand, num_in)
+                    new = P.derive_key_roll(self.pairing, L.PAIRING, self._sn(), tk)
+                    save(new)
+                    self.chip.raw(OP_DERIVEKEY, 0x00, L.PAIRING)
+            except (ChipError, OSError):
+                pass                            # a glitch: see below which secret it has now
+            if new is not None and self._pairs(new):
+                self.pairing = new
+                return new
+            if not self._pairs(self.pairing):
+                raise ChipError("the chip knows neither the old nor the new pairing secret")
+            # still on the old one (the nonce timed out, or the reply was lost): again
+        raise ChipError("couldn't change the chip's pairing secret")
+
+    def _pairs(self, pairing: bytes) -> bool:
+        """Whether the chip knows this pairing secret. Costs nothing."""
+        saved = self.pairing
+        self.pairing = pairing
+        try:
+            with self.chip.session():
+                self._pair_unlock()
+            return True
+        except NotThisChip:
+            return False
+        finally:
+            self.pairing = saved
+
     # --------------------------------------------------------------- brick
     def brick(self) -> None:
         """Roll the pairing secret away with a random value nobody keeps:

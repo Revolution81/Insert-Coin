@@ -183,6 +183,15 @@ def _tries(c):
     return None
 
 
+def _wrong_pin(c, left: int) -> str:
+    """The PIN screen's line after a wrong PIN. The last try says what the
+    next wrong one does (it wipes the seed, and ends a chip bound to it)."""
+    if left == 1:
+        chip = c.signer.status().get("blank_chip")
+        return "LAST TRY: next wipes seed + chip" if chip else "LAST TRY: next wrong one wipes"
+    return f"Wrong PIN. {left} tries left"
+
+
 def _pin_job(c, title, label, work, done, note="", prompt="YOUR PIN"):
     """Ask for the PIN; run work(pin) behind a busy screen; done(c, result).
     A wrong PIN stays on the PIN screen with a heart less."""
@@ -191,7 +200,7 @@ def _pin_job(c, title, label, work, done, note="", prompt="YOUR PIN"):
     def failed(c, err):
         if isinstance(err, WrongPin):
             scr.tries = (err.tries_left, scr.tries[1] if scr.tries else err.tries_left)
-            scr.error = f"Wrong PIN. {err.tries_left} tries left"
+            scr.error = _wrong_pin(c, err.tries_left)
         elif isinstance(err, (Wiped, GamePinUsed, ChipUsedUp)):
             c.fail(err)                      # the app takes it from here
         elif isinstance(err, ChipMissing):
@@ -226,7 +235,7 @@ def unlock(c):
     def failed(c, err):
         if isinstance(err, WrongPin):
             scr.tries = (err.tries_left, scr.tries[1])
-            scr.error = f"Wrong PIN. {err.tries_left} tries left"
+            scr.error = _wrong_pin(c, err.tries_left)
         elif isinstance(err, (Wiped, GamePinUsed, ChipUsedUp)):
             c.fail(err)                      # the app takes it from here
         elif isinstance(err, ChipMissing):
@@ -973,16 +982,17 @@ def _set_pin(c, mnemonic, network, passphrase, store):
     if chip.get("state") == "blank" or (chip.get("state") == "guard" and chip.get("setup_pending")):
         def set_up(c):
             c.push(ConfirmScreen("SET UP CHIP?", [
-                "PERMANENT: the chip locks",
-                "forever and works only with",
-                "this seed and this card. It",
-                "allows 13 wrong PINs in a",
-                "row, ever. No duress, wipe",
+                "A new chip is locked for good",
+                "as an Insert Coin chip. It then",
+                "guards this seed: 13 wrong PINs",
+                "in a row, ever. UNBIND CHIP",
+                "frees it later. No duress, wipe",
                 "or game PINs with it yet."], lambda c: pins(c, "blank"), danger=True))
         c.push(MenuScreen("SECURE CHIP?", [
             ("SET UP THE CHIP", set_up, "PERMANENT", "red"),
             ("NO CHIP", lambda c: pins(c, False)),
-        ], info=["Found a blank secure chip.", "Set up now, no copy of the",
+        ], info=["Found your unbound chip." if chip.get("chip_released")
+                 else "Found a blank secure chip.", "Set up now, no copy of the",
                  "seed that opens with the PIN", "alone is ever written."]))
         return
     if chip.get("state") != "ready":
@@ -1403,9 +1413,16 @@ def wipe(c):
     def really(c):
         _pin_job(c, "WIPE", "WIPING...", lambda pin: c.signer.wipe(pin=pin),
                  lambda c, _: c.finish(True), note="This erases the seed")
-    c.push(ConfirmScreen("WIPE DEVICE?", ["Erases the seed from this device.",
-                                          "Only your written words can bring",
-                                          "the coins back."], really, danger=True))
+    lines = ["Erases the seed from this device.",
+             "Only your written words can bring",
+             "the coins back."]
+    if c.signer.status().get("blank_chip"):
+        lines = ["Erases the seed from this device.",
+                 "The chip bound to it is DESTROYED",
+                 "too (UNBIND CHIP first to keep",
+                 "it). Only your written words",
+                 "can bring the coins back."]
+    c.push(ConfirmScreen("WIPE DEVICE?", lines, really, danger=True))
 
 
 def duress(c):
@@ -1469,8 +1486,36 @@ def bind_chip(c):
 
 
 def unbind_chip(c):
-    _pin_job(c, "SECURE CHIP", "UNBINDING...", lambda pin: c.signer.unbind_chip(pin=pin),
-             lambda c, st: c.finish(st), note="Stop using the chip")
+    """UNBIND CHIP: the seed goes back to the PIN alone; a blank chip stays
+    usable (SET UP CHIP binds it again from this card)."""
+    blank = c.signer.status().get("blank_chip")
+    _pin_job(c, "UNBIND CHIP", "UNBINDING...", lambda pin: c.signer.unbind_chip(pin=pin),
+             lambda c, st: _final(c, MessageScreen("CHIP UNBOUND", [
+                 "Your seed uses the PIN alone.",
+                 "The chip is free: SET UP CHIP",
+                 "binds it again, from this",
+                 "card (even after a WIPE)."], border="cyan"), st) if blank
+             else c.finish(st), note="The chip stays usable")
+
+
+def destroy_chip(c):
+    """DESTROY CHIP: the second of two confirmations (the first was on the
+    hardware menu), here on the signer's own screen, then the PIN."""
+    def go(c):
+        _pin_job(c, "DESTROY CHIP", "DESTROYING CHIP...",
+                 lambda pin: c.signer.destroy_chip(pin=pin),
+                 lambda c, st: _final(c, MessageScreen("CHIP DESTROYED", [
+                     "The chip can never be used",
+                     "again. Your seed uses the",
+                     "PIN alone."], border="red"), st),
+                 note="Destroys the chip for good")
+    c.push(ConfirmScreen("REALLY DESTROY?", [
+        "LAST CHANCE. The chip will",
+        "never work again, with any",
+        "wallet. This can't be undone.",
+        "",
+        "To keep using the chip later,",
+        "go back and UNBIND it."], go, danger=True))
 
 
 # ------------------------------------------------------- TAPSIGNER backup
@@ -1524,13 +1569,14 @@ def setup_chip(c):
                      "allows 13 wrong PINs in a row,",
                      "ever. Keep your seed words:",
                      "lost chip = restore from them."], border="gold"), st),
-                 note="Locks the chip for good")
+                 note="The chip guards this seed")
     c.push(ConfirmScreen("SET UP CHIP?", [
-        "PERMANENT: the chip locks",
-        "for good, for this seed and",
-        "card only. No duress, wipe",
-        "or game PINs with it yet.",
-        "Power cut? Run it again."], go, danger=True))
+        "A new chip is locked for good",
+        "as an Insert Coin chip. It then",
+        "guards this seed: 13 wrong PINs",
+        "in a row, ever. UNBIND CHIP",
+        "frees it later. No duress, wipe",
+        "or game PINs with it yet."], go, danger=True))
 
 
 def use_up_chip(c):
@@ -1549,11 +1595,11 @@ def use_up_chip(c):
                  note="Right PIN, then 13 wrong")
     c.push(ConfirmScreen("USE UP CHIP?", [
         "TEST CHIPS ONLY. Sends wrong",
-        "PINs until the chip refuses",
-        "for good. This wallet will",
-        "never open again: only its",
-        "seed words bring it back.",
-        "The chip is finished too."], go, danger=True))
+        "PINs until the chip refuses:",
+        "the chip is DESTROYED and this",
+        "wallet never opens again. Only",
+        "its seed words bring it back.",
+        "Never on a chip you'll keep."], go, danger=True))
 
 
 def wipe_used_up(c):

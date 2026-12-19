@@ -271,7 +271,7 @@ def test_blank_chip_from_setup_to_used_up(app, monkeypatch):  # noqa: F811
     assert app.signer.chip_tries()["left"] == L.TRY_LIMIT
 
     chip_menu(app, m5=False)
-    assert _names(app) == ["TRIES LEFT", "TEST CHIP", "LOCK IF PULLED", "STOP USING IT"]
+    assert _names(app) == ["TRIES LEFT", "TEST CHIP", "LOCK IF PULLED", "UNBIND CHIP", "DESTROY CHIP"]
     _row(app, "TRIES LEFT")
     app.render(0)
     assert app.visible.lines[0] == f"Tries left: {L.TRY_LIMIT}"
@@ -437,3 +437,83 @@ def test_simulated_blank_chip_matches_the_real_one():
     assert c[90:92] == b"\x00\x00"                     # ChipOptions: nothing set yet
     sim = atecc.ATECC(atecc.SimulatedChip(blank=True))
     assert not sim.config_locked and sim.config()[16] == 0xC0
+
+
+def test_unbind_keeps_the_chip_and_destroy_ends_it(app, monkeypatch):  # noqa: F811
+    """0.9.20: UNBIND CHIP frees the chip (SET UP CHIP works again);
+    DESTROY CHIP, asked twice, ends it."""
+    from ui.hardware_flow import chip_menu
+    monkeypatch.setenv("CZ_SE", "sim-blank")
+    app.refresh_hardware()
+    create_wallet(app, pin="1234", use_chip=True)
+    app.refresh_hardware()
+    assert app.hw["chip"]["blank_chip"]
+
+    chip_menu(app, m5=False)
+    _row(app, "UNBIND CHIP")
+    assert app.visible.title == "UNBIND CHIP?"
+    app.render(0)                                    # every new screen must draw
+    assert "destroyed: SET UP CHIP can" in app.visible.lines
+    press(app, "KEY_Z")
+    enter(app)                                       # YES
+    type_text(app, "1234")
+    enter(app)
+    assert app.visible.title == "CHIP UNBOUND", getattr(app.visible, "error", "")
+    app.render(0)
+    enter(app)
+    assert not app.signer.status().get("blank_chip") and app.hw["chip"]["chip_released"]
+
+    chip_menu(app, m5=False)
+    assert _names(app) == ["SET UP CHIP", "DESTROY CHIP"]
+    app.render(0)
+    assert "Unbound by this card: free." in app.visible.info
+    _row(app, "SET UP CHIP")                         # binds again
+    press(app, "KEY_Z")
+    enter(app)
+    type_text(app, "1234")
+    enter(app)
+    assert app.visible.title == "CHIP SET UP", getattr(app.visible, "error", "")
+    enter(app)
+    assert app.signer.status().get("blank_chip")
+
+    chip_menu(app, m5=False)
+    _row(app, "DESTROY CHIP")
+    assert app.visible.title == "DESTROY CHIP?"
+    app.render(0)
+    press(app, "KEY_Z")
+    enter(app)                                       # YES, first time
+    assert app.visible.title == "REALLY DESTROY?"    # asked again, on the signer's screen
+    app.render(0)
+    press(app, "KEY_Z")
+    enter(app)                                       # YES, second time
+    type_text(app, "1234")
+    enter(app)
+    assert app.visible.title == "CHIP DESTROYED", getattr(app.visible, "error", "")
+    app.render(0)
+    enter(app)
+    assert not app.signer.status().get("blank_chip") and not app.hw["chip"]["chip_released"]
+    chip_menu(app, m5=False)
+    app.render(0)
+    assert "destroyed: can't be used here." in app.visible.info
+    app.lock(full=True)
+    settle(app)
+    type_text(app, "1234")                           # the seed opens with the PIN alone
+    enter(app)
+    assert app.signer.status()["unlocked"]
+
+
+def test_wipe_warns_that_a_bound_chip_is_destroyed(app, monkeypatch):  # noqa: F811
+    from ui import secure_flows
+    monkeypatch.setenv("CZ_SE", "sim-blank")
+    app.refresh_hardware()
+    create_wallet(app, pin="1234", use_chip=True)
+    shown = {}
+
+    class C:
+        signer = app.signer
+
+        def push(self, scr):
+            shown["lines"] = scr.lines
+    secure_flows.wipe(C())
+    assert "The chip bound to it is DESTROYED" in shown["lines"]
+    assert secure_flows._wrong_pin(C(), 1) == "LAST TRY: next wipes seed + chip"

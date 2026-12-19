@@ -84,10 +84,27 @@ checked on test chip #1 after its lock, before chip #2 is touched:
   (config locked, data locked, PIN set). A PIN change writes
   `seed.vault.new` first, then changes the chip, then swaps the files; at
   unlock, whichever file the chip's PIN opens wins.
-- **Ending the chip** (blank_chip.brick: its pairing secret is rolled away)
-  happens on WIPE, on the card's 10th wrong PIN and on STOP USING IT: no
-  copy of the card can use the chip after that, and the chip can't be set
-  up again (one chip, one seed).
+- **Unbinding keeps the chip** (UNBIND CHIP, 0.9.20; blank_chip.release
+  and roll_pairing):
+  1. A release record goes to the card first (`chip-pairing.pending`,
+     marked released, still holding the old pairing secret), then the seed
+     file without the chip.
+  2. The chip's SECRET is overwritten with random bytes and its PIN slot
+     goes back to zeros.
+  3. The pairing secret is rolled with DeriveKey. The device sees the
+     nonce's RandOut, so it works out the new value (SHA-256 of the old
+     key, the command bytes, the serial and TempKey, as the datasheet and
+     CryptoAuthLib), and saves it to the record before the chip takes it.
+
+  SET UP CHIP then binds the chip again (a new PIN digest and a new SECRET)
+  from this card only. The record outlives a WIPE, so a new wallet can use
+  the chip. Older copies of the card hold a pairing secret the chip no
+  longer knows.
+- **Ending the chip** (blank_chip.brick: the pairing secret is rolled to a
+  value nobody keeps) happens on DESTROY CHIP (asked twice), on WIPE while
+  the chip is bound, on the card's 10th wrong PIN, and when the TRY LIMIT
+  TEST uses it up. Nothing can use the chip after that. (Until 0.9.19,
+  STOP USING IT did this too: that's how chip #1 was lost.)
 - **Not yet**: duress, wipe and game PINs (each guess at one would cost a
   chip try; duress gets the chip's own slots 7 and 10 later), and moving
   to a new chip without the words.

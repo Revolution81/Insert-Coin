@@ -278,6 +278,9 @@ searches the whole card for the words, keys and addresses in plain text.
 
 ## 10c. Blank chip #1: the sacrificial test (0.9.6)
 
+(18 Dec: chip #1 was destroyed by 0.9.19's STOP USING IT before this list
+was finished. Run it on the next blank chip with 0.9.20 or later.)
+
 Chip #1 is used up by this test, on purpose. Use a **spare SD card** with
 the full image and a **test wallet** (made-up words, no funds). The chip
 on the breadboard: SDA pin 3, SCL pin 1, 3.3 V, GND (as for the DRY RUN).
@@ -307,6 +310,13 @@ after each step if something looks wrong.
       in free space and opens with the PIN: expected when binding later.
       A wallet made with SET UP THE CHIP at creation never writes one.)
 - [ ] **Change PIN:** the new one unlocks, the old one doesn't.
+- [ ] **UNBIND CHIP** (0.9.20): CHIP UNBOUND; unlock works with the chip
+      pulled out. SECURE CHIP says "Unbound by this card: free." Then
+      **SET UP CHIP** again: CHIP SET UP, TRIES LEFT 13, and the seed needs
+      the chip again. The card image from the copied-card step now gets
+      "no longer answers this card".
+- [ ] **DESTROY CHIP** is offered next to it with two NO-first warnings
+      (back out of both; leave the real test to the TRY LIMIT TEST below).
 - [ ] **TRY LIMIT TEST** (TEST CHIP; ENDS THE CHIP): TEST PASSED, "after 13
       wrong PINs". The right PIN at unlock then says CHIP USED UP.
 - [ ] **WIPE** from CHIP USED UP: the device starts like new. HARDWARE shows

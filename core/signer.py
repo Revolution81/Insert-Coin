@@ -273,7 +273,11 @@ class Signer:
         st = dict(st)
         tag = self.vault.chip_tag() if self.vault.exists() else None
         st["in_use"] = tag is not None
-        st["setup_pending"] = os.path.exists(self.vault.pending_path)   # a chip setup cut short
+        st["setup_pending"] = os.path.exists(self.vault.pending_path)   # cut short, or unbound
+        rel = self.vault.released_chip()                                # unbound: set up again
+        st["chip_released"] = bool(rel) and any(
+            f.get("serial") and hashlib.sha256(bytes.fromhex(f["serial"])).hexdigest()[:16]
+            == rel["serial"] for f in st.get("found", []) or [st])
         if tag is not None:
             st["blank_chip"] = bool(self.vault.info().get("blank_chip"))
             mine = [f for f in st.get("found", []) if f.get("serial")
@@ -413,7 +417,25 @@ class Signer:
         return self.chip_status()
 
     def unbind_chip(self, pin: str) -> dict:
+        """UNBIND CHIP: the seed goes back to the PIN alone. A blank chip is
+        released (this card can SET UP CHIP with it again); the M5 chip is
+        simply no longer used."""
         self.vault.unbind_chip(pin)
+        self._duress = False
+        return self.chip_status()
+
+    def destroy_chip(self, pin: str) -> dict:
+        """DESTROY CHIP (the screens asked twice): the blank chip can never be
+        used again, by any wallet. Bound to the seed: the seed goes back to
+        the PIN alone first. Unbound by this card: just ended."""
+        if self.vault.exists() and self.vault.info().get("blank_chip"):
+            self.vault.unbind_chip(pin, destroy=True)
+        elif self.vault.released_chip() is not None:
+            if self.vault.exists():
+                self.vault.unlock(pin)              # proves the PIN (and counts a try)
+            self.vault.destroy_released_chip()
+        else:
+            raise SignerError("no blank chip to destroy")
         self._duress = False
         return self.chip_status()
 
@@ -437,6 +459,7 @@ class Signer:
         (spending policy, cap, multisig wallets, account rules, timers)."""
         self.lock()
         self._login = None
+        released = self.vault.released_chip()        # an unbound chip outlives the wallet
         self.vault.wipe()
         for path in glob.glob(os.path.join(self.dir, "*")):
             if os.path.isfile(path) and not os.path.islink(path):
@@ -459,6 +482,8 @@ class Signer:
                     os.remove(path)
                 except OSError:
                     pass
+        if released is not None:
+            self.vault.keep_released(released)
 
     # ------------------------------------------------------------ wipe PIN
     def _is_bypass(self, candidate: str) -> bool:
