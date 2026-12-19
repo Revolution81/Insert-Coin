@@ -197,7 +197,11 @@ layer, so it's cut 0.6 mm deep. **Use a 0.2 mm nozzle** (Bambu's 0.2 nozzle on t
 the final print smooth with crisp lettering; the project file's settings
 suit it. A 0.4 nozzle works too, with softer lettering.
 
-### Snap cover (`case/gen_cover.py`), not yet printed
+### Snap cover (`case/gen_cover.py`), printed and confirmed 18 Dec (ee25a5d)
+
+**The recommended case.** On the owner's Cardputer Zero it sits flat, and
+when the add-on is unplugged, the board comes out with the cover, in one
+piece.
 
 ![Snap cover: at board height, a tab cut through, and views](case/secure-chip-cover.png)
 
