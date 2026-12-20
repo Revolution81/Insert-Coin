@@ -177,10 +177,27 @@ def _final(c, screen, value=None):
 
 
 def _tries(c):
+    """(tries left, of how many) for the PIN screen's hearts, before any PIN
+    is typed. With a blank chip bound, the chip's own count too (it needs
+    no PIN): if the chip has seen wrong PINs the card hasn't, the card was
+    copied back to reset its count, and the hearts show the chip's."""
+    return _tries_and_note(c)[0]
+
+
+def _tries_and_note(c):
     st = c.signer.status()
-    if st.get("has_seed") and st.get("max_tries"):
-        return st["tries_left"], st["max_tries"]
-    return None
+    if not (st.get("has_seed") and st.get("max_tries")):
+        return None, ""
+    left, most = st["tries_left"], st["max_tries"]
+    if st.get("blank_chip"):
+        try:
+            chip = c.signer.chip_tries()
+        except Exception:  # noqa: BLE001 - unplugged or not answering: the card's count
+            chip = None
+        if chip and not chip.get("ended") and chip.get("left") is not None \
+                and chip["left"] < left:
+            return (chip["left"], most), f"Chip saw {chip['wrong']} wrong PINs since unlock"
+    return (left, most), ""
 
 
 def _wrong_pin(c, left: int) -> str:
@@ -233,7 +250,10 @@ def unlock(c):
     if not st["has_seed"]:
         c.fail(BadRequest("no seed on this device"))
         return
-    scr = SecurePinScreen("UNLOCK", None, words=c.words, prompt="ENTER PIN", tries=_tries(c))
+    tries, chip_note = _tries_and_note(c)
+    scr = SecurePinScreen("UNLOCK", None, words=c.words, prompt="ENTER PIN", tries=tries)
+    if chip_note:                       # a copied-back card: say so before the first try
+        scr.error = chip_note
 
     def failed(c, err):
         if isinstance(err, WrongPin):

@@ -303,10 +303,13 @@ after each step if something looks wrong.
       unlocked, pull a chip wire: within about 2 s it locks, "CHIP PULLED
       OUT: LOCKED". Plug it back, the PIN opens it. With LOCK IF PULLED off,
       nothing happens.
-- [ ] **Copied card:** image the card on the PC (Win32 Disk Imager Read).
-      On the device, 2 wrong PINs. Write the image back, boot: TRIES LEFT
-      still says 11 (the chip counted them; the card's count is back).
-      Right PIN: back to 13.
+- [ ] **Copied card** (0.9.21): unlock with the right PIN, power off, image
+      the card on the PC (Win32 Disk Imager Read). On the device, 4 wrong
+      PINs ("6 tries left"). Write the image back and boot: the lock screen
+      shows 9 hearts and "Chip saw 4 wrong PINs since unlock" (the card's
+      count was reset, the chip's wasn't). One more wrong PIN: "8 tries
+      left". Then the right PIN: back to full. (TRIES LEFT in the menu
+      can't show this: getting there takes the right PIN, which resets it.)
 - [ ] **Card audit** on that image: "blank chip, PIN guard", "does not open
       it" for the current copy. (The copy from before SET UP CHIP is still
       in free space and opens with the PIN: expected when binding later.

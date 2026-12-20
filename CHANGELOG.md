@@ -30,8 +30,16 @@ the code and confirmed.
   replace system services): the previous boot's log is kept as
   `insert-coin-bootlog-previous.txt`, and the secure chip lines are
   gathered near the top.
+- **The lock screen shows the chip's count when it's lower** (found by the
+  owner: TRIES LEFT can only be reached after the right PIN, which resets
+  the chip's count, so it always said 13). Before the first try, the PIN
+  screen reads the chip's count (no PIN needed). If the chip has seen wrong
+  PINs the card hasn't, which means the card was copied back to reset its
+  count, the hearts show the chip's count and the screen says "Chip saw N
+  wrong PINs since unlock".
 - Tests: multiple chips, WIPE never touching the record, the signer's wipe,
-  the failed destroy, migration from 0.9.20. 934 pass.
+  the failed destroy, migration from 0.9.20, the copied-back card on the
+  lock screen. 935 pass.
 - Still open: the TAPSIGNER derive signature (not relied on; the account
   checks are).
 

@@ -517,3 +517,38 @@ def test_wipe_warns_that_a_bound_chip_is_destroyed(app, monkeypatch):  # noqa: F
     secure_flows.wipe(C())
     assert "The chip bound to it is DESTROYED" in shown["lines"]
     assert secure_flows._wrong_pin(C(), 1) == "LAST TRY: next wipes seed + chip"
+
+
+def test_lock_screen_shows_the_chips_count_after_a_copied_card(app, monkeypatch, tmp_path):  # noqa: F811
+    """0.9.21: the card copied back resets the card's count but not the
+    chip's; the lock screen shows the chip's before the first try."""
+    import shutil
+    monkeypatch.setenv("CZ_SE", "sim-blank")
+    app.refresh_hardware()
+    create_wallet(app, pin="1234", use_chip=True)
+    d = str(tmp_path / "signer")
+    backup = str(tmp_path / "card")
+    app.lock(full=True)
+    settle(app)
+    shutil.copytree(d, backup)                       # image the card
+    for _ in range(4):                               # 4 wrong: card 6 left, chip 9 left
+        type_text(app, "9999")
+        enter(app)
+        settle(app)
+    assert "6 tries left" in app.visible.error
+    for name in os.listdir(backup):                  # write the image back
+        shutil.copy2(os.path.join(backup, name), os.path.join(d, name))
+    app.lock(full=True)
+    settle(app)
+    from ui import secure_flows
+    tries, note = secure_flows._tries_and_note(type("C", (), {"signer": app.signer})())
+    assert tries == (9, 10) and note == "Chip saw 4 wrong PINs since unlock"
+    type_text(app, "9999")                           # one more wrong: the chip's count, 8
+    enter(app)
+    settle(app)
+    assert "8 tries left" in app.visible.error
+    type_text(app, "1234")
+    enter(app)
+    settle(app)
+    assert app.signer.status()["unlocked"]
+    assert app.signer.chip_tries()["left"] == 13
