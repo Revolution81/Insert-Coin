@@ -65,6 +65,7 @@ class Console:
     def __init__(self, signer, words: tuple[str, str] = ("", ""), sync_jobs: bool = False,
                  idle_s: float = 180):
         self.signer = signer              # the real Signer (wrapped in a lock)
+        self.scene = "CLASSIC"
         self.words = words                # security words, shown on PIN screens
         self.tr = Translator(Mode.MENU, hold_rescan=False)   # no add-on scan here
         self.stack: list[Screen] = []
@@ -282,7 +283,7 @@ class Console:
         return self._posted.empty() and self._results.empty() and self.jobs == 0
 
     def render(self, frame: int):
-        with t.classic_boxes():          # the signer's screens never take a custom color
+        with t.signer_theme(self.scene):
             return self.top.render(self, frame)
 
     def compose(self, app_frame, frame: int):

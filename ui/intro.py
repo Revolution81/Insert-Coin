@@ -117,7 +117,7 @@ def space(d, rng):
         d.line(points, "#815394")
 
 
-def paint(img, d, name):
+def landscape_background(img, d, name):
     if name == "REMASTERED":
         from .remastered import landscape
         img.paste(landscape(0))
@@ -130,6 +130,10 @@ def paint(img, d, name):
         for _ in range(185):
             d.point((rng.randrange(320), rng.randrange(126)), rng.choice(("#8b89e4", "#ffe2cd")))
         {"NEON BAY": skyline, "SAKURA": blossom, "AURORA": winter, "ORBIT": space}[name](d, rng)
+
+
+def paint(img, d, name):
+    landscape_background(img, d, name)
     rim = scenes.LOOKS[name][1]
     d.rounded_rectangle((100, 101, 220, 138), 6, "#0b0c29", rim)
     d.line((0, 151, 319, 151), rim)

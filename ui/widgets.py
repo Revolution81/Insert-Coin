@@ -466,7 +466,7 @@ class PinScreen(TextInputScreen):
 
     def render(self, app, frame):
         img, d = t.new_canvas()
-        t.sky(img, d)
+        t.lock_sky(img, d)
         app.status_bar(img, d, self)
         t.window(d, (40, 22, W - 41, 128), self.title)
         t.text(d, (W // 2, 36), self.prompt, BIG if len(self.prompt) <= 12 else BODY,

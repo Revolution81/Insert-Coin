@@ -2,6 +2,15 @@
 
 Newest first. Version numbers follow `core/version.py`; every release is signed (see `tools/release.py`).
 
+## 0.9.25: Keep the selected theme through unlock and signing
+
+The lock screen and PIN prompt now show the saved landscape. The signer
+draws its own screens using a built-in theme name captured when a prompt
+starts. Unknown or missing names use Classic. Custom RGB colors stay on the
+app side. The gold shield, security words, warning colors and QR codes
+keep their original roles. Volume and toast overlays follow the theme.
+Simulator changes pending physical device confirmation.
+
 ## 0.9.24: The saved theme follows you to the title screen
 
 The next launch uses the theme saved under SETUP > APPEARANCE > THEME.

@@ -37,7 +37,7 @@ def test_scene_isolation(app):
             img = app.render(0)
             assert img.size == (320, 170)
             frames.add(img.tobytes())
-            with t.classic_boxes():
+            with t.signer_theme("CLASSIC"):
                 assert t.SCENE == "CLASSIC" and t.PAL["win_top"] == t.DEFAULT_BOX
             assert t.SCENE == name
         assert len(frames) == len(scenes.LOOKS) and original not in frames

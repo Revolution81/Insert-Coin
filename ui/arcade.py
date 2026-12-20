@@ -380,7 +380,7 @@ class ArcadeScreen(Screen):
         now = self.clock()
         self.sound_on = bool(getattr(getattr(app, "settings", None), "sound", True))
         self.update(now)
-        img = Image.new("RGB", (W, H), (0, 0, 8))
+        img = Image.new("RGB", (W, H), t.night_color((0, 0, 8)))
         d = ImageDraw.Draw(img)
         d.fontmode = "1"
         for x, y, s in self.stars:

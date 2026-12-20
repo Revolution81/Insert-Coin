@@ -22,10 +22,14 @@ import os
 import sys
 import secrets
 import threading
+from contextvars import ContextVar
 
 from . import seed as seedlib
 from .signer import Signer
 from .vault import _atomic_write
+
+# Request-local display preference. Never forward it to a signing operation.
+prompt_scene = ContextVar("prompt_scene", default="CLASSIC")
 
 SAFE = {"status", "public_info", "account_info", "account_rules", "backup_tag", "make_backup",
         "lock", "describe", "list_multisig",
@@ -120,7 +124,14 @@ class TrustedSigner:
     def _ask(self, flow, **params):
         from ui import secure_flows as f
         fn = getattr(f, flow)
-        return self.console.session(lambda c: _start(c, fn, params))
+        scene = prompt_scene.get()
+
+        def begin(c):
+            # Only the accepted session can change the console's theme.
+            c.scene = scene
+            _start(c, fn, params)
+
+        return self.console.session(begin)
 
     def unlock_prompt(self):
         return self._ask("unlock")

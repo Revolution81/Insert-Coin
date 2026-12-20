@@ -74,14 +74,18 @@ def set_box_color(rgb=None):
     PAL["win_bot"] = (int(r * 0.32) + 4, int(g * 0.32) + 4, int(b * 0.42) + 8)
 
 
-class classic_boxes:
-    """with classic_boxes(): draw with the classic blue (Sir Signer's screens),
-    then put the app's chosen color back."""
+class signer_theme:
+    """Render with a built-in palette only. Restore the simulator's app palette on exit."""
+    def __init__(self, name):
+        from .scenes import valid
+        self.name = valid(name)
+
     def __enter__(self):
         global SCENE
-        self.scene, SCENE = SCENE, "CLASSIC"
+        from .scenes import LOOKS
+        self.scene, SCENE = SCENE, self.name
         self.saved = PAL["win_top"], PAL["win_bot"]
-        PAL["win_top"], PAL["win_bot"] = DEFAULT_BOX, _DEFAULT_BOT
+        set_box_color(LOOKS[SCENE][0] if SCENE in LOOKS else None)
 
     def __exit__(self, *exc):
         global SCENE
@@ -132,6 +136,11 @@ BODY = _load("PressStart2P.ttf", 8)
 BIG = _load("PressStart2P.ttf", 16)
 TINY = _load("Silkscreen.ttf", 8)
 WORD = _load("Tiny5.ttf", 16)    # seed words: bigger than BODY, narrower than BIG
+
+
+def night_color(default):
+    from .scenes import LOOKS
+    return LOOKS[SCENE][3] if SCENE in LOOKS else default
 
 
 def new_canvas() -> tuple[Image.Image, ImageDraw.ImageDraw]:
@@ -337,7 +346,7 @@ def sky(img, d, top=12, stars=True, hills=True, seed=7):
     """Banded night sky with checkerboard dithering between bands. Drawn
     pixel by pixel once per look, then pasted: it was most of a menu
     frame's cost, which made moving through menus lag on the device."""
-    if SCENE != "CLASSIC" and top != 0:
+    if SCENE != "CLASSIC":
         from .scenes import LOOKS, rgb, mix
         panel, _, _, night, _ = LOOKS[SCENE]
         d.rectangle((0, top, W-1, H-1), night)
@@ -353,6 +362,15 @@ def sky(img, d, top=12, stars=True, hills=True, seed=7):
             _SKY_CACHE.clear()
         _SKY_CACHE[key] = cached
     img.paste(cached.crop((0, top, img.width, img.height)), (0, top))
+
+
+def lock_sky(img, d):
+    """Only cache public scenery. Draw PIN, tries and words on a fresh frame."""
+    if SCENE == "CLASSIC":
+        sky(img, d)
+        return
+    from .scenes import lock_landscape
+    img.paste(lock_landscape(SCENE))
 
 
 def _sky(img, top, stars, hills, seed):
@@ -420,6 +438,12 @@ def window(d, box, title=None, border="light", fill=None):
         t = round((y - iy0) / rows * 7) / 7   # 8 visible bands
         c = tuple(int(top[k] + (bot[k] - top[k]) * t) for k in range(3))
         d.line((x0 + 3, y, x1 - 3, y), fill=c)
+    if SCENE == "REMASTERED" and border == "light" and x1-x0 >= 80 and y1-y0 >= 32:
+        from .remastered import Art, blue
+        art = Art(None, d)
+        for x in (x0+3, x1-3):
+            for y in (y0+3, y1-3):
+                art.gem(x, y, blue)
     if title:
         tw = BODY.width(title) + 8
         tx = x0 + 8

@@ -4,8 +4,8 @@ SETUP › APPEARANCE: how the balance digits look, and the color of the boxes.
 The box color is a ready-made choice (CLASSIC, EMERALD, GRAPE...) or CUSTOM,
 mixed with red/green/blue sliders. It's one RGB color (the top of each box's
 gradient); the darker bottom is worked out from it. Colors too bright for white text are toned
-down automatically, so menus always stay readable. Sir Signer's own screens
-always keep the classic blue, so his screens stay recognisable.
+down automatically, so menus always stay readable. Sir Signer's screens use the
+selected built-in theme, without custom colors. The gold shield stays fixed.
 """
 from __future__ import annotations
 

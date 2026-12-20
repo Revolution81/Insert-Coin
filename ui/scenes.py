@@ -186,6 +186,24 @@ ICONS = (
 )
 
 
+@lru_cache(maxsize=2)
+def lock_landscape(name):
+    """Frame the prompt with the landscape and keep the footer clear for text."""
+    from .intro import landscape_background
+    _, rim, _, night, _ = LOOKS[name]
+    img = Image.new("RGB", (320, 170), night)
+    d = ImageDraw.Draw(img)
+    landscape_background(img, d, name)
+    # Reframe the landmarks in the narrow gutters beside the PIN window.
+    right = {"SAKURA": 270, "REMASTERED": 278, "NEON BAY": 260,
+             "AURORA": 278, "ORBIT": 265}[name]
+    img.paste(img.crop((right-20, 12, right+20, 133)), (280, 12))
+    d.rectangle((40, 12, 279, 132), night)
+    d.rectangle((0, 133, 319, 169), night)
+    d.line((0, 133, 319, 133), rim)
+    return img
+
+
 def controls(d, name, items, selected, theme):
     _, rim, hot, night, _ = LOOKS[name]
     for n, label in enumerate(items):

@@ -9,6 +9,13 @@ from . import theme as t
 SHOW_S = 1.5
 
 
+def _panel(d, box):
+    if t.SCENE == "CLASSIC":
+        d.rectangle(box, fill=(14, 22, 64), outline=t.PAL["white"], width=2)
+    else:
+        t.window(d, box)
+
+
 def _speaker(d: ImageDraw.ImageDraw, x: int, y: int, muted: bool) -> None:
     col = t.PAL["dim"] if muted else t.PAL["white"]
     d.rectangle((x, y + 6, x + 5, y + 13), fill=col)
@@ -29,7 +36,7 @@ def draw(img: Image.Image, steps: int, muted: bool, total: int = 10) -> Image.Im
     w, h = 184, 64
     x0, y0 = (t.W - w) // 2, (t.H - h) // 2
     d.rectangle((x0 + 3, y0 + 3, x0 + w + 3, y0 + h + 3), fill=(0, 0, 0))          # shadow
-    d.rectangle((x0, y0, x0 + w, y0 + h), fill=(14, 22, 64), outline=t.PAL["white"], width=2)
+    _panel(d, (x0, y0, x0 + w, y0 + h))
     _speaker(d, x0 + 12, y0 + 10, muted)
     label = "SOUND OFF" if muted else f"VOLUME {steps}"
     t.text(d, (x0 + 46, y0 + 12), label, t.BODY, "dim" if muted else "white")
@@ -54,7 +61,7 @@ def toast(img: Image.Image, lines: list[str]) -> Image.Image:
     h = 10 + 16 * len(lines)
     x0, y0, x1 = 8, t.H - h - 6, t.W - 8
     d.rectangle((x0 + 3, y0 + 3, x1 + 3, y0 + h + 3), fill=(0, 0, 0))             # shadow
-    d.rectangle((x0, y0, x1, y0 + h), fill=(14, 22, 64), outline=t.PAL["white"], width=2)
+    _panel(d, (x0, y0, x1, y0 + h))
     for i, line in enumerate(lines):
         t.text(d, (x0 + 10, y0 + 6 + 16 * i), line, t.BODY, "white")
     return img

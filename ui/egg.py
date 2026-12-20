@@ -74,7 +74,7 @@ class EggScreen(Screen):
 
     def render(self, c, frame):
         W, H = t.W, t.H
-        img = Image.new("RGB", (W, H), (0, 0, 0))
+        img = Image.new("RGB", (W, H), t.night_color((0, 0, 0)))
         d = t.ImageDraw.Draw(img)
         # an orange cut-scene panel with scanlines
         d.rectangle((14, 8, W - 15, 104), fill=(222, 96, 8))

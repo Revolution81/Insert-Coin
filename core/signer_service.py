@@ -30,7 +30,7 @@ import time
 
 from .config import SIGNER_DIR, SIGNER_SOCKET
 from .signer import Signer
-from .trusted import PROMPTS, SAFE, TrustedSigner
+from .trusted import PROMPTS, SAFE, TrustedSigner, prompt_scene
 from .vault import ChipMissing, GamePinUsed, Wiped, WipePinUsed, WrongPin
 
 METHODS = SAFE | PROMPTS
@@ -49,7 +49,15 @@ def _dispatch(signer: TrustedSigner, req: dict) -> dict:
     if method not in METHODS or not isinstance(params, dict):
         return {"ok": False, "error": "unknown method", "type": "BadRequest"}
     try:
-        result = getattr(signer, method)(**params)
+        if method in PROMPTS:
+            from ui.scenes import valid
+            token = prompt_scene.set(valid(req.get("scene")))
+            try:
+                result = getattr(signer, method)(**params)
+            finally:
+                prompt_scene.reset(token)
+        else:
+            result = getattr(signer, method)(**params)
         return {"ok": True, "result": result}
     except WrongPin as e:
         return {"ok": False, "error": str(e), "type": "WrongPin",
@@ -205,6 +213,9 @@ class SignerClient:
 
     def _call(self, method: str, **params):
         req = {"method": method, "params": params}
+        if method in PROMPTS:
+            from ui import theme
+            req["scene"] = theme.SCENE
         if self._local is not None:
             resp = _dispatch(self._local, req)
         else:

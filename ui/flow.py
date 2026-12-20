@@ -274,7 +274,7 @@ class LockedScreen(Screen):
 
     def render(self, app, frame):
         img, d = t.new_canvas()
-        t.sky(img, d)
+        t.lock_sky(img, d)
         app.status_bar(img, d, self)
         t.window(d, (40, 22, W - 41, 128), "LOCKED")
         t.sprite(img, t.LOCK, (W // 2 - 8, 40), {"k": PAL["purple_dk"], "w": PAL["white"],
