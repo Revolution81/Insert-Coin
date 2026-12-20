@@ -11,6 +11,7 @@ LOOKS = {
     "SAKURA": ((94, 32, 66), "#ffacba", "#ffcf95", "#200e26", "#ff795d"),
     "AURORA": ((12, 62, 75), "#5bfdd2", "#abf9ff", "#04152b", "#249eb1"),
     "ORBIT": ((40, 40, 86), "#b7a5ff", "#ffbe67", "#100e2b", "#7548b5"),
+    "REMASTERED": ((38, 79, 186), "#e2efff", "#ffca44", "#090d30", "#af5699"),
 }
 NAMES = ("CLASSIC", *LOOKS)
 
@@ -144,6 +145,9 @@ def orbit(d, rng):
 
 @lru_cache(maxsize=4)
 def scene(name):
+    if name == "REMASTERED":
+        from .remastered import landscape
+        return landscape(0).copy()
     panel, rim, _, night, horizon = LOOKS[name]
     img = Image.new("RGB", (320, 170), night)
     d = ImageDraw.Draw(img)

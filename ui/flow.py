@@ -304,6 +304,13 @@ def unlock(app):
 
 # ================================================================ home
 class HomeScreen(Screen):
+    @property
+    def animated(self):
+        # Cap extra redraws on the small panel.
+        if t.SCENE != "REMASTERED":
+            return False
+        return time.monotonic() - getattr(self, "_last_frame", 0) >= 0.1
+
     ITEMS = ["SEND", "RECEIVE", "COINS", "HISTORY", "MODE", "SETUP"]
 
     def __init__(self):
@@ -348,14 +355,22 @@ class HomeScreen(Screen):
         img, d = t.new_canvas()
         from . import scenes
         themed = t.SCENE in scenes.LOOKS
-        if themed:
+        classic_plus = t.SCENE == "REMASTERED"
+        if classic_plus:
+            from . import remastered
+            self._last_frame = time.monotonic()
+            remastered.backdrop(img, d, self._last_frame, home=True)
+        elif themed:
             img.paste(scenes.scene(t.SCENE))
         else:
             t.sky(img, d)
         app.status_bar(img, d, self)
         b = app.balance or {"total": 0, "pending": 0}
         total = b["total"]
-        t.coin(img, (14, 22), scale=2)
+        if classic_plus:
+            remastered.coin(img, d, self._last_frame)
+        else:
+            t.coin(img, (14, 22), scale=2)
         btc = fmt_btc(total)
         split = app.settings.amount_style == "split"
         if themed:
@@ -399,11 +414,17 @@ class HomeScreen(Screen):
         if themed and TINY.width(sub) > 150:
             d.rectangle((54, 56, min(319, 59+TINY.width(sub)), 68), scenes.LOOKS[t.SCENE][3])
         t.text(d, (56, 58), sub, TINY, col)
-        if themed:
+        if classic_plus:
+            remastered.controls(d, self.ITEMS, self.sel, self._last_frame)
+        elif themed:
             scenes.controls(d, t.SCENE, self.ITEMS, self.sel, t)
         else:
             t.menu(img, d, (6, 76, W - 7, 122), self.ITEMS, self.sel, cols=3, frame=frame)
-        t.text(d, (W // 2, 132), app.net_line(), TINY, "grey", align="center")
+        if classic_plus:
+            # Dim the reflections behind the small status and shortcut text.
+            img.paste("#090d30", (0, 132, 320, 170), remastered.footer_shade())
+        t.text(d, (W // 2, 133 if classic_plus else 132), app.net_line(), TINY,
+               "cyan" if classic_plus else "grey", align="center")
         if app.wallet and app.wallet.state.get("pending_psbt"):
             t.text(d, (W // 2, 144), "TX NEEDS COSIGNER: Q TO SCAN IT BACK",
                    TINY, "gold", align="center")
@@ -425,11 +446,37 @@ class ReceiveScreen(Screen):
     def on_show(self, app):
         if not self.addr:
             self.index, self.addr = app.wallet.receive_address()
+            self._watch(app)
+
+    def _watch(self, app):
+        if t.SCENE == "REMASTERED":
+            self._sync = app.wallet.last_sync
+            self._seen = {coin.outpoint for coin in app.wallet.coins()}
+
+    def poll(self, app):
+        # Never announce a balance change from another address or an old QR.
+        if t.SCENE != "REMASTERED" or not app.wallet or not self.addr:
+            return False
+        if not hasattr(self, "_seen"):
+            self._watch(app)
+        if self._sync == app.wallet.last_sync or app.syncing or app.net_error:
+            return False
+        self._sync = app.wallet.last_sync
+        incoming = [coin for coin in app.wallet.coins()
+                    if coin.address == self.addr and coin.outpoint not in self._seen and coin.sats > 0]
+        if not incoming:
+            return False
+        from .remastered import PaymentScreen
+        self._seen.update(coin.outpoint for coin in incoming)
+        status = "CONFIRMED" if all(coin.confirmed for coin in incoming) else "PENDING"
+        app.push(PaymentScreen(sum(coin.sats for coin in incoming), status))
+        return True
 
     def handle(self, ev, app):
         if ev.kind is Kind.HOTKEY and ev.value == "N":
             try:
                 self.index, self.addr = app.wallet.new_receive_address()
+                self._watch(app)
             except Exception as e:
                 app.push(MessageScreen("HOLD ON", [str(e)]))
         elif ev.kind is Kind.HOTKEY and ev.value == "L":
@@ -707,12 +754,14 @@ def sign_and_send(app, built):
     """The signer shows what the transaction does and signs on YES; then
     this app finishes it and broadcasts (Online) or queues it (Vault)."""
     replaces = built.get("replaces")
+    sent_sats = 0
 
     def signed_by_signer(app, r):
         app.job("SENDING..." if app.online else "SAVING...",
                 lambda: work(r["psbt"], r["summary"]), done)
 
     def work(signed, summary):
+        nonlocal sent_sats
         note = ""
         if built.get("payjoin") and app.online and app.wallet.connected:
             from core import payjoin
@@ -732,7 +781,10 @@ def sign_and_send(app, built):
                 if o["kind"] == "send":
                     app.wallet.set_label("addr", o["address"], built["label"])
         if app.online and app.wallet.connected:
-            return "sent", app.wallet.broadcast(tx, replaces=replaces)
+            result = app.wallet.broadcast(tx, replaces=replaces)
+            if result == tx.txid and not replaces and not built.get("payjoin"):
+                sent_sats = summary.get("spend", 0)
+            return "sent", result
         app.save_outbox(tx, replaces=replaces)
         return "saved", str(tx.compute_txid())
 
@@ -761,6 +813,9 @@ def sign_and_send(app, built):
                 pjline = ["Sent without PayJoin:", note[:30], ""]
             app.push(MessageScreen("SENT!", pjline + ["Broadcast to the network.", "",
                                                       "TXID", txid[:32], txid[32:]], big="QUEST DONE"))
+            if t.SCENE == "REMASTERED" and sent_sats > 0:
+                from .remastered import PaymentScreen
+                app.push(PaymentScreen(-sent_sats, "BROADCAST"))
         else:
             raw = open(os.path.join(app.outbox_dir, f"{txid}.hex")).read().strip()
             app.push(outbox_qr_screen(raw))

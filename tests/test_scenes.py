@@ -40,7 +40,7 @@ def test_scene_isolation(app):
             with t.classic_boxes():
                 assert t.SCENE == "CLASSIC" and t.PAL["win_top"] == t.DEFAULT_BOX
             assert t.SCENE == name
-        assert len(frames) == 4 and original not in frames
+        assert len(frames) == len(scenes.LOOKS) and original not in frames
         app.settings.scene = "unknown"
         appearance.apply(app.settings)
         assert app.render(0).tobytes() == original

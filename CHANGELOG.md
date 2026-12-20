@@ -2,6 +2,16 @@
 
 Newest first. Version numbers follow `core/version.py`; every release is signed (see `tools/release.py`).
 
+## 0.9.23: Classic Remastered
+
+Choose REMASTERED under SETUP > APPEARANCE > THEME. The original Classic
+remains the default. The new theme adds a moonlit castle, a spinning coin,
+six pixel icons and a jeweled menu. While the receive QR is open, newly
+synced outputs to that address show a treasure chest with their status.
+Standard online sends show an airship after broadcast, then the original
+transaction details. Offline outbox, PayJoin, replacements and signer screens
+keep their existing flows. Tested in simulation, pending hardware checks.
+
 ## 0.9.22: pixel-art themes (source candidate)
 
 SETUP > APPEARANCE > THEME adds Neon Bay, Sakura, Aurora and Orbit.

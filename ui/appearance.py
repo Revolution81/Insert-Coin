@@ -108,6 +108,10 @@ def appearance_menu(app, selected: int = 0):
 
 
 class ScenePicker(Screen):
+    @property
+    def animated(self):
+        return scenes.NAMES[self.index] == "REMASTERED"
+
     title = "THEME"
 
     def __init__(self, name):
@@ -137,7 +141,7 @@ class ScenePicker(Screen):
             apply(app.settings)
         d = ImageDraw.Draw(img)
         d.fontmode = "1"
-        d.rectangle((0, 127, 319, 169), t.PAL["ink"])
+        d.rectangle((0, 132 if name == "REMASTERED" else 127, 319, 169), t.PAL["ink"])
         t.text(d, (160, 135), f"<  {name}  >", t.BODY, "gold", align="center")
         t.text(d, (160, 153), f"{self.index+1}/{len(scenes.NAMES)}   OK SAVE   DEL CANCEL",
                t.TINY, align="center")
