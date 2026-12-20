@@ -2,6 +2,15 @@
 
 Newest first. Version numbers follow `core/version.py`; every release is signed (see `tools/release.py`).
 
+## 0.9.22: pixel-art themes (source candidate)
+
+SETUP > APPEARANCE > THEME adds Neon Bay, Sakura, Aurora and Orbit.
+Use left/right to change in place or press OK to preview the home screen.
+In preview, OK saves and DEL cancels. Classic remains the default.
+An explicit box color overrides the theme's panel color. Cycle BOX COLOR
+to THEME to restore the matching palette. Signer screens stay classic.
+Simulator only. Physical display and keys still need confirmation.
+
 ## 0.9.21: unbound chips can't be lost; a failed destroy says so
 
 From an outside review (ChatGPT) of 0.9.20, each point checked against

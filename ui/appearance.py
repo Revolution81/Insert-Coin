@@ -9,7 +9,7 @@ always keep the classic blue, so his screens stay recognisable.
 """
 from __future__ import annotations
 
-from . import theme as t
+from . import scenes, theme as t
 from .input import Kind
 from .widgets import MenuScreen, Screen
 
@@ -34,7 +34,9 @@ NAMES = [n for n, _ in PRESETS] + [CUSTOM]
 
 def apply(settings) -> None:
     """Use the saved appearance (at start-up and after any change)."""
-    t.set_box_color(tuple(settings.box_color) if settings.box_color else None)
+    t.SCENE = scenes.valid(getattr(settings, "scene", "CLASSIC"))
+    default = scenes.LOOKS[t.SCENE][0] if t.SCENE in scenes.LOOKS else None
+    t.set_box_color(tuple(settings.box_color) if settings.box_color else default)
 
 
 def color_name(settings) -> str:
@@ -76,17 +78,24 @@ def appearance_menu(app, selected: int = 0):
             cycle(app, 1)
             menu.items = items()
 
+    def cycle_scene(app, step):
+        s.scene = scenes.NAMES[(scenes.NAMES.index(scenes.valid(s.scene)) + step) % len(scenes.NAMES)]
+        s.save()
+        apply(s)
+
     def items():
         name = color_name(s)
         return [
             ("BALANCE DIGITS", None, STYLES.get(s.amount_style, "ALL BIG"), "gold", digits),
-            ("BOX COLOR", color_ok, name, "cyan", cycle),
+            ("BOX COLOR", color_ok, "THEME" if name == "CLASSIC" and t.SCENE != "CLASSIC" else name,
+             "cyan", cycle),
+            ("THEME", lambda a: a.push(ScenePicker(s.scene)), scenes.valid(s.scene), "gold", cycle_scene),
         ]
 
     def info():
         if color_name(s) == CUSTOM:
             return ["< > picks a color. On CUSTOM,", "OK opens the color sliders."]
-        return ["< > picks a color: CUSTOM at the", "end lets you mix your own."]
+        return ["THEME: OK previews the home screen.", "BOX COLOR: < > or CUSTOM to mix."]
 
     menu = MenuScreen("APPEARANCE", items, info=info(), selected=selected)
     refresh = menu.refresh
@@ -96,6 +105,43 @@ def appearance_menu(app, selected: int = 0):
         return refresh()
     menu.refresh = refresh_all
     app.push(menu)
+
+
+class ScenePicker(Screen):
+    title = "THEME"
+
+    def __init__(self, name):
+        self.index = scenes.NAMES.index(scenes.valid(name))
+
+    def handle(self, ev, app):
+        if ev.kind is Kind.NAV:
+            delta = -1 if ev.value in ("LEFT", "UP") else 1
+            self.index = (self.index + delta) % len(scenes.NAMES)
+        elif ev.kind is Kind.SELECT:
+            app.settings.scene = scenes.NAMES[self.index]
+            app.settings.save()
+            apply(app.settings)
+            app.pop()
+        else:
+            super().handle(ev, app)
+
+    def render(self, app, frame):
+        from dataclasses import replace
+        from PIL import ImageDraw
+        from .flow import HomeScreen
+        name = scenes.NAMES[self.index]
+        try:
+            apply(replace(app.settings, scene=name))
+            img = HomeScreen().render(app, frame)
+        finally:
+            apply(app.settings)
+        d = ImageDraw.Draw(img)
+        d.fontmode = "1"
+        d.rectangle((0, 127, 319, 169), t.PAL["ink"])
+        t.text(d, (160, 135), f"<  {name}  >", t.BODY, "gold", align="center")
+        t.text(d, (160, 153), f"{self.index+1}/{len(scenes.NAMES)}   OK SAVE   DEL CANCEL",
+               t.TINY, align="center")
+        return img
 
 
 class ColorScreen(Screen):

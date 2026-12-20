@@ -52,6 +52,7 @@ PAL = {
     "bar_bg":     (24, 20, 48),
 }
 
+SCENE = "CLASSIC"
 DEFAULT_BOX = PAL["win_top"]
 _DEFAULT_BOT = PAL["win_bot"]
 MAX_BOX_LUMA = 150          # brighter than this and white text gets hard to read
@@ -77,10 +78,14 @@ class classic_boxes:
     """with classic_boxes(): draw with the classic blue (Sir Signer's screens),
     then put the app's chosen color back."""
     def __enter__(self):
+        global SCENE
+        self.scene, SCENE = SCENE, "CLASSIC"
         self.saved = PAL["win_top"], PAL["win_bot"]
         PAL["win_top"], PAL["win_bot"] = DEFAULT_BOX, _DEFAULT_BOT
 
     def __exit__(self, *exc):
+        global SCENE
+        SCENE = self.scene
         PAL["win_top"], PAL["win_bot"] = self.saved
 
 
@@ -332,6 +337,13 @@ def sky(img, d, top=12, stars=True, hills=True, seed=7):
     """Banded night sky with checkerboard dithering between bands. Drawn
     pixel by pixel once per look, then pasted: it was most of a menu
     frame's cost, which made moving through menus lag on the device."""
+    if SCENE != "CLASSIC" and top != 0:
+        from .scenes import LOOKS, rgb, mix
+        panel, _, _, night, _ = LOOKS[SCENE]
+        d.rectangle((0, top, W-1, H-1), night)
+        for i in range(0, W + H, 12):
+            d.line((i, top, i-H, H), mix(rgb(night), panel, .25))
+        return
     key = (top, stars, hills, seed, tuple(map(tuple, SKY)), img.size, img.mode)
     cached = _SKY_CACHE.get(key)
     if cached is None:
@@ -394,6 +406,10 @@ def window(d, box, title=None, border="light", fill=None):
             "red": (PAL["red"], PAL["red_dk"]),
             "cyan": (PAL["cyan"], PAL["cyan_dk"]),
             "orange": (PAL["orange"], PAL["orange_dk"])}[border]
+    if SCENE != "CLASSIC" and border == "light":
+        from .scenes import LOOKS, rgb, mix
+        _, rim, _, night, _ = LOOKS[SCENE]
+        edge = (rim, mix(rgb(night), rgb(rim), .33))
     _rounded(d, x0, y0, x1, y1, PAL["ink"], 3)
     _rounded(d, x0 + 1, y0 + 1, x1 - 1, y1 - 1, edge[0], 2)
     _rounded(d, x0 + 2, y0 + 2, x1 - 2, y1 - 2, edge[1], 1)

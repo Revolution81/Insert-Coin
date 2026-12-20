@@ -346,13 +346,28 @@ class HomeScreen(Screen):
 
     def render(self, app, frame):
         img, d = t.new_canvas()
-        t.sky(img, d)
+        from . import scenes
+        themed = t.SCENE in scenes.LOOKS
+        if themed:
+            img.paste(scenes.scene(t.SCENE))
+        else:
+            t.sky(img, d)
         app.status_bar(img, d, self)
         b = app.balance or {"total": 0, "pending": 0}
         total = b["total"]
         t.coin(img, (14, 22), scale=2)
         btc = fmt_btc(total)
-        if app.settings.amount_style == "split":      # SETUP > APPEARANCE
+        split = app.settings.amount_style == "split"
+        if themed:
+            # Leave room for the full balance, including the largest BTC values.
+            amount_w = BIG.width(btc[:7]) + 2 + BODY.width(btc[7:]) if split else BIG.width(btc)
+            if amount_w > 164:
+                d.rectangle((54, 21, min(319, 58+amount_w), 42), scenes.LOOKS[t.SCENE][3])
+            if BODY.width(fmt_sats(total) + " sats") > 160:
+                d.rectangle((54, 43, 319, 54), scenes.LOOKS[t.SCENE][3])
+        if themed and not split and BIG.width(btc) > W - 60:
+            t.text(d, (56, 30), btc, BODY, "gold")
+        elif split:      # SETUP > APPEARANCE
             t.text(d, (56, 24), btc[:7], BIG, "gold")
             t.text(d, (56 + BIG.width(btc[:7]) + 2, 32), btc[7:], BODY, "gold_dk")
         else:
@@ -381,8 +396,13 @@ class HomeScreen(Screen):
             sub, col = f"{fmt_sats(b['pending'], True)} PENDING", "cyan"
         else:
             sub, col = f"{app.settings.network.upper()}  FP {app.fingerprint}", "grey"
+        if themed and TINY.width(sub) > 150:
+            d.rectangle((54, 56, min(319, 59+TINY.width(sub)), 68), scenes.LOOKS[t.SCENE][3])
         t.text(d, (56, 58), sub, TINY, col)
-        t.menu(img, d, (6, 76, W - 7, 122), self.ITEMS, self.sel, cols=3, frame=frame)
+        if themed:
+            scenes.controls(d, t.SCENE, self.ITEMS, self.sel, t)
+        else:
+            t.menu(img, d, (6, 76, W - 7, 122), self.ITEMS, self.sel, cols=3, frame=frame)
         t.text(d, (W // 2, 132), app.net_line(), TINY, "grey", align="center")
         if app.wallet and app.wallet.state.get("pending_psbt"):
             t.text(d, (W // 2, 144), "TX NEEDS COSIGNER: Q TO SCAN IT BACK",
@@ -393,7 +413,7 @@ class HomeScreen(Screen):
         elif status:
             t.text(d, (W // 2, 144), status[0], TINY, status[1], align="center")
         t.text(d, (W // 2, 157), "Q SCAN  W WALLETS  L LOCK" if store()
-               else "Q SCAN  T TAP  W WALLETS  L LOCK", TINY, "dim", align="center")
+               else "Q SCAN  T TAP  W WALLETS  L LOCK", TINY, "light" if themed else "dim", align="center")
         return img
 
 

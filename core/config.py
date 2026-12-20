@@ -53,6 +53,7 @@ class Settings:
     sound: bool = True                # SETUP › SOUND: title fanfare and menu boop, saved
     volume: int | None = None         # Fn+S / Fn+D, 0..10; None = the default (ui/sound.py)
     amount_style: str = "big"         # "big": 0.02150000 all big; "split": last 3 small
+    scene: str = "CLASSIC"          # app screens only
     box_color: list | None = None     # [r, g, b] for the boxes; None = classic blue
     box_choice: str | None = None     # "CUSTOM" when using your own mix
     box_custom: list | None = None    # your own mix, kept while trying presets
