@@ -1,9 +1,7 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Insert Coin</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="description" content="Insert Coin: a Bitcoin wallet with a 16-bit arcade look for the M5Stack Cardputer Zero.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Rubik:wght@400;500;700&display=swap">
 <style>
 /* Layout: an arcade attract screen. Night sky hero with the real title screen in a cabinet bezel,
    then the app's own blue pixel windows (tabbed titles) carry every section. Single dark world by design. */
@@ -243,13 +241,27 @@ footer .run { font-family: var(--display); font-size: 9px; color: var(--muted); 
 .donate .addr span { white-space: nowrap; }
 .donate .btn { font-size: 10px; padding: 12px 14px; margin: 0 10px 10px 0; }
 @media (max-width: 640px) { .donate { grid-template-columns: minmax(0, 1fr); justify-items: start; } }
-</style>
+@font-face{font-family:"Press Start 2P";src:url(PressStart2P.ttf)}
+body{margin:0}*{box-sizing:border-box}html{scroll-padding-top:96px}
+.hero .wrap{grid-template-columns: 0.82fr 1.18fr;gap:32px;padding-block:54px 78px}
+.hero-copy{gap:20px}.hero h1{font-size:clamp(25px,3vw,37px);line-height:1.28}
+.hero .lede{font-size:17px;color:#d0d6f6}
+.quest{display:block;width:100%;box-shadow:0 0 0 3px #0a0e2f,0 0 0 5px #83a8ff,6px 10px 0 #080821}
+#themes{display:grid;grid-template-columns:1.15fr 1fr;gap:46px;align-items:center;padding-block:50px}
+#themes h2{font-size:clamp(17px,2vw,25px);margin:16px 0}
+#themes p{color:#c4c8ea;font-size:16px}
+.picker{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px}
+.picker button{background:#171e4b;color:#eff3ff;border:2px solid #4456a0;padding:15px 5px;font:10px var(--display);cursor:pointer}
+.picker button[aria-pressed=true]{color:#140f30;background:#ffcd47;border-color:#fff4b2}
+.picker button:hover{border-color:white}
+@media(max-width:820px){.hero .wrap,#themes{grid-template-columns:1fr;gap:26px}.hero .wrap{padding-block:36px 54px}.nav{row-gap:10px}.bar{position:relative}.hero .lede{font-size:16px}#themes{padding-block:30px}.hero-copy{gap:15px}}
+</style></head><body>
 
 <header class="bar">
   <div class="wrap">
     <a class="brand" href="#top"><img class="px" src="logo.png" width="182" height="22" alt="Insert Coin"></a>
     <nav class="nav" aria-label="Sections">
-      <a href="#worlds">Modes</a>
+      <a href="#themes">Themes</a><a href="#worlds">Modes</a>
       <a href="#signer">Security</a>
       <a href="#rules">Rules</a>
       <a href="#powerups">Features</a>
@@ -264,24 +276,31 @@ footer .run { font-family: var(--display); font-size: 9px; color: var(--muted); 
   <div class="hero">
     <div class="wrap">
       <div class="hero-copy">
-        <span class="eyebrow">A Bitcoin wallet for the M5Stack Cardputer Zero</span>
-        <h1>Your keys, your coins, <em>16-bit.</em></h1>
-        <p class="lede">Insert Coin turns a pocket Linux computer into a Bitcoin wallet that looks and sounds like a game from 1993. It starts with every radio off, and only the signer, in its own locked-down process, can ever touch your keys.</p>
+        <span class="eyebrow">M5Stack Cardputer Zero</span>
+        <h1>Your keys.<br>Your coins.<br><em>16-bit.</em></h1>
+        <p class="lede">A pocket Bitcoin wallet with the look and sound of a 1993 arcade game. Meet Sir Signer, Cardy and Sats in <em>The Vault Quest</em>.</p>
         <div class="ctas">
           <button class="btn" id="press-ok" type="button">▶ PRESS OK</button>
-          <a class="btn ghost" href="#get">GET IT</a>
+          <a class="btn ghost" href="booklet.pdf">BOOKLET</a>
           <span class="credit" aria-live="polite">CREDIT <span id="credits">0</span></span>
         </div>
       </div>
-      <div class="cabinet">
-        <div class="bezel">
-          <div class="screen"><img class="px" src="title.gif" alt="The Insert Coin title screen: INSERT COIN in gold pixel letters with a bitcoin as the O, PRESS OK blinking over a night sky."></div>
-          <div class="bezel-label"><span>CARDPUTER ZERO</span><span class="led" id="led">● PWR</span></div>
-        </div>
-      </div>
+      <img class="quest" src="img/quest.png" width="1536" height="1024" style="height:auto" alt="Sir Signer, Cardy and Sats on the path to a moonlit castle">
     </div>
   </div>
 
+  <section class="wrap" id="themes">
+      <div class="cabinet">
+        <div class="bezel">
+          <div class="screen"><img class="px" id="intro" src="themes/Remastered.gif" alt="Remastered title screen"></div>
+          <div class="bezel-label"><span>CARDPUTER ZERO</span><span class="led" id="led">● PWR</span></div>
+        </div>
+      </div>
+
+<div><span class="eyebrow">Theme preview</span><h2>Pick your title screen</h2>
+<p>Try the six animated intros from the 0.9.24 development build. Each one keeps the spinning Bitcoin.</p>
+<div class="picker" aria-label="Preview a theme"><button type="button" aria-pressed="false">Classic</button><button type="button" aria-pressed="false">Neon Bay</button><button type="button" aria-pressed="false">Sakura</button><button type="button" aria-pressed="false">Aurora</button><button type="button" aria-pressed="false">Orbit</button><button type="button" aria-pressed="true">Remastered</button></div></div>
+</section>
   <section id="worlds">
     <div class="wrap">
       <div class="section-head">
@@ -555,7 +574,7 @@ footer .run { font-family: var(--display); font-size: 9px; color: var(--muted); 
 
 <footer>
   <div class="wrap">
-    <span class="run">RUNNING BITCOIN... · v0.9.5 beta</span>
+    <span class="run">RUNNING BITCOIN...</span>
     <p>Insert Coin is an independent project and is not affiliated with or endorsed by M5Stack. Cardputer Zero is a product of M5Stack.</p>
     <p>All sounds and art are original. No tokens, no altcoins: Bitcoin only.</p>
     <p>Source available: free to use and audit under the <a href="https://github.com/Revolution81/Insert-Coin/blob/main/LICENSE">PolyForm Strict License</a>. Please don't republish it.</p>
@@ -590,3 +609,12 @@ footer .run { font-family: var(--display); font-size: 9px; color: var(--muted); 
   });
 })();
 </script>
+<script>
+const intro=document.getElementById('intro'), choices=document.querySelectorAll('.picker button');
+choices.forEach(btn=>btn.onclick=()=>{
+ const name=btn.textContent;
+ intro.src='themes/'+name.replace(' ','-')+'.gif';
+ intro.alt=name+' title screen';
+ choices.forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
+});
+</script></body></html>

@@ -2,6 +2,14 @@
 
 Newest first. Version numbers follow `core/version.py`; every release is signed (see `tools/release.py`).
 
+## 0.9.24: The saved theme follows you to the title screen
+
+The next launch uses the theme saved under SETUP > APPEARANCE > THEME.
+Classic keeps its original title. Each other theme has a matching landscape,
+logo palette and animation. Previewing and canceling leaves the saved choice
+alone. The startup chime, controls and signer screens are unchanged.
+Simulator tested. Physical reboot still needs checking.
+
 ## 0.9.23: Classic Remastered
 
 Choose REMASTERED under SETUP > APPEARANCE > THEME. The original Classic

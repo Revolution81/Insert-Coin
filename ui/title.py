@@ -15,7 +15,7 @@ from PIL import Image, ImageDraw
 
 from core.version import VERSION
 
-from . import sound
+from . import sound, intro, scenes
 from . import theme as t
 from .input import Kind
 from .widgets import Screen
@@ -43,8 +43,9 @@ EDITION_LABEL = {"spending": ("SPENDING WALLET", "orange"),
                  "": ("BITCOIN ONLY", "dim")}
 
 
-def logo_text(img, xy, s):
-    """Big letters: long red drop shadow, thick dark outline, banded gold."""
+def logo_text(img, xy, s, paint=None):
+    """Outlined lettering with theme-specific shading."""
+    bands = paint[:-1] if paint else BANDS
     x, y = xy
     mask = Image.new("L", (W, H), 0)
     md = ImageDraw.Draw(mask)
@@ -63,18 +64,18 @@ def logo_text(img, xy, s):
                 px[X, Y] = color_at(xx, yy)
 
     for d in range(1, 5):
-        stamp(d, d, lambda xx, yy: t.PAL["red_dk"])
+        stamp(d, d, lambda xx, yy: paint[-1] if paint else t.PAL["red_dk"])
     for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2), (-1, -1), (1, -1), (-1, 1), (1, 1),
                    (-2, -1), (-2, 1), (2, -1), (2, 1), (-1, -2), (1, -2), (-1, 2), (1, 2)):
         stamp(dx, dy, lambda xx, yy: t.PAL["shadow"])
     top, bot = box[1], box[3]
 
     def band(xx, yy):
-        f = (yy - top) / max(1, bot - top - 1) * (len(BANDS) - 1)
-        i = min(int(f), len(BANDS) - 2)
+        f = (yy - top) / max(1, bot - top - 1) * (len(bands) - 1)
+        i = min(int(f), len(bands) - 2)
         frac = f - i
         use_next = frac > 0.75 or (frac > 0.4 and (xx + yy) % 2 == 0)
-        return BANDS[i + 1] if use_next else BANDS[i]
+        return bands[i + 1] if use_next else bands[i]
     stamp(0, 0, band)
 
 
@@ -107,26 +108,35 @@ _cache: dict = {}
 
 
 def _layout():
-    if "base" not in _cache:
+    name = scenes.valid(t.SCENE)
+    key = (name, edition())
+    if _cache.get("key") != key:
         img, d = t.new_canvas()
-        t.sky(img, d, top=0, seed=11)
-        logo_text(img, ((W - LOGO.width("INSERT")) // 2, 16), "INSERT")
+        paint = tuple(map(scenes.rgb, intro.PAINT[name])) if name in intro.PAINT else None
+        if paint:
+            intro.paint(img, d, name)
+        else:
+            t.sky(img, d, top=0, seed=11)
+        logo_text(img, ((W - LOGO.width("INSERT")) // 2, 16), "INSERT", paint)
         cw = LOGO.width("C")
         x = (W - (cw + 32 + LOGO.width("IN"))) // 2
-        logo_text(img, (x, LINE2_Y), "C")
-        logo_text(img, (x + cw + 34, LINE2_Y), "IN")
-        t.text(d, (W // 2, 126), "RUNNING BITCOIN...", t.TINY, "grey", align="center")
+        logo_text(img, (x, LINE2_Y), "C", paint)
+        logo_text(img, (x + cw + 34, LINE2_Y), "IN", paint)
+        t.text(d, (W // 2, 126), "RUNNING BITCOIN...", t.TINY, scenes.LOOKS[name][1] if paint else "grey", align="center")
         label, color = EDITION_LABEL[edition()]
         t.text(d, (8, 158), label, t.TINY, color)
-        t.text(d, (W - 8, 158), f"v{VERSION}", t.TINY, "dim", align="right")
-        _cache.update(base=img, coin_x=x + cw + 2, coin_y=LINE2_Y - 2, coins=_coin_images())
+        t.text(d, (W - 8, 158), f"v{VERSION}", t.TINY, "light" if paint else "dim", align="right")
+        _cache.update(key=key, base=img, coin_x=x + cw + 2, coin_y=LINE2_Y - 2, coins=_coin_images())
     return _cache
 
 
 def draw(frame: int, now: float | None = None) -> Image.Image:
     c = _layout()
     img = c["base"].copy()
-    step = int((time.monotonic() if now is None else now) / SPIN_S) % len(SPIN)
+    tick = int((time.monotonic() if now is None else now) / SPIN_S)
+    step = tick % len(SPIN)
+    if c["key"][0] != "CLASSIC":
+        intro.animate(ImageDraw.Draw(img), c["key"][0], tick)
     big, sh = c["coins"][SPIN[step]]
     cx = c["coin_x"] + 16 - big.width // 2
     img.paste(sh, (cx + 3, c["coin_y"] + 3), sh)

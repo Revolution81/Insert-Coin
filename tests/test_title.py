@@ -334,3 +334,49 @@ def test_fn_alone_does_nothing_and_never_changes_the_next_letter():
     evs = tr.feed("KEY_A", 1)
     assert evs and all(e.kind is not Kind.VOLUME for e in evs)
     assert [(e.kind, e.value) for e in tr.feed("KEY_MUTE", 1)] == [(Kind.VOLUME, "mute")]
+
+
+def test_saved_intro_on_restart(tmp_path, monkeypatch):
+    from ui import appearance, scenes, theme, title
+    from core.config import Settings
+    from types import SimpleNamespace
+    monkeypatch.setattr(title, "time", SimpleNamespace(monotonic=lambda: 0.0))
+    app = make(tmp_path, monkeypatch)
+    app.settings.sound = False
+    app.settings.save()
+    app.start()
+    create_wallet(app)
+    frames = {}
+    try:
+        for name in scenes.NAMES:
+            appearance.appearance_menu(app)
+            app.top.sel = 2
+            enter(app)
+            if name != "CLASSIC":
+                press(app, "KEY_RIGHT")
+            enter(app)
+            assert Settings.load().scene == name
+            app.home()
+            fresh = make(tmp_path, monkeypatch)
+            fresh.start(title=True)
+            assert fresh.settings.scene == theme.SCENE == name
+            assert isinstance(fresh.top, TitleScreen)
+            frames[name] = fresh.render(0).tobytes()
+            assert draw(0, 0).tobytes() != draw(0, .32).tobytes()
+        assert len(set(frames.values())) == len(scenes.NAMES)
+        appearance.appearance_menu(app)
+        app.top.sel = 2
+        enter(app)
+        press(app, "KEY_RIGHT")
+        app.render(0)
+        press(app, "KEY_BACKSPACE")
+        fresh = make(tmp_path, monkeypatch)
+        fresh.start(title=True)
+        assert fresh.render(0).tobytes() == frames["REMASTERED"]
+        fresh.settings.scene = "unknown"
+        fresh.settings.save()
+        fresh = make(tmp_path, monkeypatch)
+        fresh.start(title=True)
+        assert fresh.render(0).tobytes() == frames["CLASSIC"]
+    finally:
+        appearance.apply(Settings())

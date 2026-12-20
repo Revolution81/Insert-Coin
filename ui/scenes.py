@@ -121,23 +121,25 @@ def aurora(d, rng):
         d.line((x, 68, x, 76), "#071c30", 2)
 
 
-def orbit(d, rng):
+def orbit(d, rng, foreground=True, offset=0):
     for x, y, r in [(216, 31, 5), (308, 55, 8)]:
-        disc(d, x, y, r, "#ecd4ff")
-        disc(d, x+2, y+1, r-1, "#634887")
+        disc(d, x, y+offset, r, "#ecd4ff")
+        disc(d, x+2, y+1+offset, r-1, "#634887")
     for front in (False, True):
         for radius, color in [(52, "#8f74ca"), (49, "#ffb773"), (47, "#ffe8bc"), (44, "#c17883")]:
             for i in range(360):
                 a = math.pi * i / 360
                 u, v = radius*math.cos(a), radius*.17*math.sin(a)*(1 if front else -1)
-                d.point((round(265+u+.34*v), round(42+v-.34*u)), color)
+                d.point((round(265+u+.34*v), round(42+offset+v-.34*u)), color)
         if not front:
             for j in range(-23, 24):
                 w = int(math.sqrt(545-j*j))
                 c = ("#ffe4a2", "#ffbb66", "#fd904e", "#ffb365", "#eb6158",
                      "#cb445f", "#e05269", "#9c3862", "#672855", "#48204f")[(j+23)*10//47]
-                d.line((265-w, 42+j, 265+w, 42+j), c)
-                d.line((266+int(w*.63), 42+j, 265+w, 42+j), mix(rgb(c), (45, 13, 65), .48))
+                d.line((265-w, 42+offset+j, 265+w, 42+offset+j), c)
+                d.line((266+int(w*.63), 42+offset+j, 265+w, 42+offset+j), mix(rgb(c), (45, 13, 65), .48))
+    if not foreground:
+        return
     d.polygon([(189, 56), (223, 67), (244, 63), (263, 72), (286, 69), (307, 57),
                (319, 61), (319, 78), (189, 78)], "#201637")
     d.line([(266, 73), (286, 69), (307, 57), (319, 61)], "#ab72dd")
