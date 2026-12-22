@@ -303,7 +303,8 @@ after each step if something looks wrong.
       unlocked, pull a chip wire: within about 2 s it locks, "CHIP PULLED
       OUT: LOCKED". Plug it back, the PIN opens it. With LOCK IF PULLED off,
       nothing happens.
-- [ ] **Copied card** (0.9.21): unlock with the right PIN, power off, image
+- [x] **Copied card** (0.9.21; **confirmed 21 Dec** on 0.9.25: 9 hearts
+      and "Chip saw 4 wrong PINs since unlock" on the copy written back): unlock with the right PIN, power off, image
       the card on the PC (Win32 Disk Imager Read). On the device, 4 wrong
       PINs ("6 tries left"). Write the image back and boot: the lock screen
       shows 9 hearts and "Chip saw 4 wrong PINs since unlock" (the card's
