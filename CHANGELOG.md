@@ -2,6 +2,15 @@
 
 Newest first. Version numbers follow `core/version.py`; every release is signed (see `tools/release.py`).
 
+## 0.9.27: theme touch-ups
+
+- The "///" marks in the bottom corners of Neon Bay, Sakura, Aurora and
+  Orbit are gone.
+- REMASTERED: the menu box is 7 pixels shorter, so the mode line ("VAULT
+  MODE - RADIOS OFF") sits as far below it as in the other themes.
+- The top bar is the same in every theme, and a test now keeps it that way.
+- Simulator checked; not yet seen on the device.
+
 ## 0.9.26: an old copy of the card can't spend the chip's tries
 
 - **Found on the device 21 Dec.** A card copied while the chip was unbound

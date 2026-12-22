@@ -66,3 +66,19 @@ def test_themes_keep_signer_and_balance_legible(app):
         assert app.render(0).tobytes() == themed.tobytes()
     finally:
         appearance.apply(Settings())
+
+
+def test_top_bar_is_the_same_in_every_theme(app):
+    """The owner's rule (22 Dec): nothing on top changes with the theme."""
+    create_wallet(app)
+    app.home()
+    bars = {}
+    try:
+        for name in scenes.NAMES:
+            app.settings.scene = name
+            appearance.apply(app.settings)
+            bars[name] = app.render(0).crop((0, 0, 320, 12)).tobytes()
+        assert all(bar == bars["CLASSIC"] for bar in bars.values()), [
+            n for n in bars if bars[n] != bars["CLASSIC"]]
+    finally:
+        appearance.apply(Settings())

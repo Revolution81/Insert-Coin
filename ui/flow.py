@@ -423,7 +423,7 @@ class HomeScreen(Screen):
         if classic_plus:
             # Dim the reflections behind the small status and shortcut text.
             img.paste("#090d30", (0, 132, 320, 170), remastered.footer_shade())
-        t.text(d, (W // 2, 133 if classic_plus else 132), app.net_line(), TINY,
+        t.text(d, (W // 2, 132), app.net_line(), TINY,
                "cyan" if classic_plus else "grey", align="center")
         if app.wallet and app.wallet.state.get("pending_psbt"):
             t.text(d, (W // 2, 144), "TX NEEDS COSIGNER: Q TO SCAN IT BACK",

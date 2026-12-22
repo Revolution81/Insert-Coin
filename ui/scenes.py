@@ -150,7 +150,7 @@ def scene(name):
     if name == "REMASTERED":
         from .remastered import landscape
         return landscape(0).copy()
-    panel, rim, _, night, horizon = LOOKS[name]
+    panel, _, _, night, horizon = LOOKS[name]
     img = Image.new("RGB", (320, 170), night)
     d = ImageDraw.Draw(img)
     rng = random.Random(47)
@@ -167,11 +167,6 @@ def scene(name):
     img.paste(night, (0, 0, 320, 170), mask)
     for y in range(78, 170):
         d.line((0, y, 319, y), mix(rgb(night), panel, (170-y)/165))
-    for side in (0, 319):
-        sign = 1 if side == 0 else -1
-        for j in range(3):
-            x = side + sign*j*5
-            d.line((x, 164, x+sign*4, 158), rim)
     return img
 
 

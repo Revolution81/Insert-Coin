@@ -1,4 +1,4 @@
-VERSION = "0.9.26"
+VERSION = "0.9.27"
 
 
 def _commit() -> str:

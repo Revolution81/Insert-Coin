@@ -328,15 +328,15 @@ def coin(img, d, now):
 
 def controls(d, items, selected, now):
     a = Art(None, d)
-    a.panel(5, 71, 309, 60)
+    a.panel(5, 71, 309, 53)          # ends at y 124, like the other themes' tiles
     for i, s in enumerate(items):
-        x, y = 12 + 100 * (i % 3), 78 + 24 * (i // 3)
+        x, y = 12 + 100 * (i % 3), 77 + 22 * (i // 3)
         if i == selected:
-            d.rounded_rectangle((x, y, x + 96, y + 21), 4, "#152265", gold if int(now * 3) % 2 else white)
+            d.rounded_rectangle((x, y, x + 96, y + 19), 4, "#152265", gold if int(now * 3) % 2 else white)
             k = x + int(now * 3) % 2
-            a.poly([(k + 3, y + 5), (k + 10, y + 10), (k + 3, y + 15)], gold)
-        a.icon(x + 14, y + 4, i)
-        a.txt(x + 34, y + 7, s, gold if i == selected else "white")
+            a.poly([(k + 3, y + 4), (k + 10, y + 9), (k + 3, y + 14)], gold)
+        a.icon(x + 14, y + 3, i)
+        a.txt(x + 34, y + 6, s, gold if i == selected else "white")
 
 
 class PaymentScreen(Screen):
