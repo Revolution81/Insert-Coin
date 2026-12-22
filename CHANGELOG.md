@@ -22,6 +22,12 @@ Newest first. Version numbers follow `core/version.py`; every release is signed 
   used) before offering SET UP CHIP on an unbound chip. A stale card sees
   "Set up by another card, or destroyed", not "free" or "Setup was cut
   short".
+- **Binding, unbinding and destroying no longer look stuck** (found by the
+  owner). The work used to start the instant OK was pressed, and Argon2
+  keeps all four cores busy, so the screen could stay frozen on the PIN for
+  several seconds. Now the busy screen reaches the panel first (0.3 s), and
+  for chip jobs it says "Takes up to 20 seconds. Keep the chip plugged in.
+  Keys do nothing until done." It always ignored keys; now it says so.
 - Tests: the owner's case (a stale copy refused three times with the
   right PIN, chip count unchanged), the roll on bind for fresh and unbound
   chips, a bind cut off mid-roll, and the menu on a stale card. 962 pass.

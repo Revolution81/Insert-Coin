@@ -198,7 +198,7 @@ class Console:
     def post(self, fn):
         self._posted.put(fn)
 
-    def job(self, label, fn, on_done, on_error=None, inline=None):
+    def job(self, label, fn, on_done, on_error=None, inline=None, hint=None):
         """Run fn off the UI thread. inline: a screen that shows the work
         itself (its .working set to label, input ignored) instead of a busy
         window popping up over it; the PIN screen uses it at unlock."""
@@ -206,7 +206,7 @@ class Console:
             inline.working = label
             busy = inline
         else:
-            busy = BusyScreen(label)
+            busy = BusyScreen(label, hint)
             self.push(busy)
         self.jobs += 1
         if self.sync_jobs:
@@ -214,6 +214,9 @@ class Console:
             return
 
         def work():
+            # let the busy screen reach the panel first: Argon2 then keeps all
+            # four cores busy, and the screen looked stuck on the PIN (18 Dec)
+            time.sleep(0.3)
             self._results.put((busy, *self._run(fn), on_done, on_error))
         threading.Thread(target=work, daemon=True).start()
 

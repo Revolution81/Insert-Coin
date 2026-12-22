@@ -209,7 +209,11 @@ def _wrong_pin(c, left: int) -> str:
     return f"Wrong PIN. {left} tries left"
 
 
-def _pin_job(c, title, label, work, done, note="", prompt="YOUR PIN"):
+CHIP_WAIT = ["Takes up to 20 seconds.", "Keep the chip plugged in.",
+             "Keys do nothing until done."]
+
+
+def _pin_job(c, title, label, work, done, note="", prompt="YOUR PIN", hint=None):
     """Ask for the PIN; run work(pin) behind a busy screen; done(c, result).
     A wrong PIN stays on the PIN screen with a heart less."""
     scr = SecurePinScreen(title, None, words=c.words, note=note, prompt=prompt, tries=_tries(c))
@@ -229,7 +233,7 @@ def _pin_job(c, title, label, work, done, note="", prompt="YOUR PIN"):
             scr.error = str(err)[:40]
 
     def got(c, pin):
-        c.job(label, lambda: work(pin), done, failed)
+        c.job(label, lambda: work(pin), done, failed, hint=hint)
         return None
 
     scr.on_pin = got
@@ -989,7 +993,8 @@ def _set_pin(c, mnemonic, network, passphrase, store):
                       lambda: c.signer.setup(pin=pin, mnemonic=mnemonic, network=network,
                                              passphrase=passphrase, store_passphrase=store,
                                              use_chip=use_chip),
-                      lambda c, info: c.finish(info), lambda c, e: c.fail(e))
+                      lambda c, info: c.finish(info), lambda c, e: c.fail(e),
+                      hint=CHIP_WAIT if use_chip == "blank" else None)
                 return None
             c.push(SecurePinScreen("SET PIN", second, words=c.words, prompt="REPEAT PIN",
                                    note="Real PIN screens show these words"))
@@ -1532,7 +1537,7 @@ def unbind_chip(c):
                 "binds it again, from this",
                 "card (even after a WIPE)."], border="cyan"), st)
     _pin_job(c, "UNBIND CHIP", "UNBINDING...", lambda pin: c.signer.unbind_chip(pin=pin),
-             done, note="The chip stays usable")
+             done, note="The chip stays usable", hint=CHIP_WAIT if blank else None)
 
 
 def destroy_chip(c):
@@ -1553,7 +1558,7 @@ def destroy_chip(c):
                     "PIN alone."], border="red"), st)
         _pin_job(c, "DESTROY CHIP", "DESTROYING CHIP...",
                  lambda pin: c.signer.destroy_chip(pin=pin), done,
-                 note="Destroys the chip for good")
+                 note="Destroys the chip for good", hint=CHIP_WAIT)
     c.push(ConfirmScreen("REALLY DESTROY?", [
         "LAST CHANCE. The chip will",
         "never work again, with any",
@@ -1614,7 +1619,7 @@ def setup_chip(c):
                      "allows 13 wrong PINs in a row,",
                      "ever. Keep your seed words:",
                      "lost chip = restore from them."], border="gold"), st),
-                 note="The chip guards this seed")
+                 note="The chip guards this seed", hint=CHIP_WAIT)
     c.push(ConfirmScreen("SET UP CHIP?", [
         "A new chip is locked for good",
         "as an Insert Coin chip. It then",

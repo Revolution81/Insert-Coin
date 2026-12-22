@@ -345,10 +345,12 @@ class ConfirmScreen(Screen):
 
 
 class BusyScreen(Screen):
-    """Shown while a background job runs; ignores input."""
+    """Shown while a background job runs; ignores input. hint: a line or
+    two under the bar (how long, what not to do) for the slow jobs."""
 
-    def __init__(self, label: str):
+    def __init__(self, label: str, hint: list[str] | None = None):
         self.title = label
+        self.hint = hint or []
 
     def handle(self, ev, app):
         pass
@@ -357,8 +359,10 @@ class BusyScreen(Screen):
         img, d = t.new_canvas()
         t.sky(img, d)
         app.status_bar(img, d, self)
-        t.window(d, (40, 50, W - 41, 120))
+        t.window(d, (40, 50, W - 41, 120 + 13 * len(self.hint)))
         t.text(d, (W // 2, 66), self.title, BODY, "white", align="center")
+        for i, line in enumerate(self.hint):
+            t.text(d, (W // 2, 108 + 13 * i), line, BODY, "light", align="center")
         # marching bar
         x0, x1 = 60, W - 61
         pos = int(time.monotonic() * 120) % (x1 - x0 + 40) - 40
