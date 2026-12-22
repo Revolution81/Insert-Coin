@@ -383,14 +383,17 @@ def lock_data(chip: ATECC) -> None:
         raise ChipError("data lock didn't take")
 
 
-def set_up(chip: ATECC, pin_key: bytes, pairing: bytes | None = None) -> tuple[bytes, bytes]:
+def set_up(chip: ATECC, pin_key: bytes, pairing: bytes | None = None,
+           roll=None) -> tuple[bytes, bytes]:
     """Steps 6 and 7 in one go (with the owner's yes before calling it):
     returns (pairing secret, SECRET). The signer keeps the pairing secret
     on the card; the SECRET goes into the vault key.
 
     Picks up where an earlier run stopped (power cut, unplugged): pass the
     same pairing secret (and the same pin_key) and every step already done
-    is skipped. Without a pairing secret only a blank chip is accepted."""
+    is skipped. Without a pairing secret only a blank chip is accepted.
+    roll(new): roll the pairing secret just before the PIN is set, saving
+    the new one with it first (0.9.26)."""
     chip.forget_config()
     cfg = chip.config()
     if cfg[87] == 0x55 or pairing is None:            # config unlocked: a blank chip
@@ -413,4 +416,10 @@ def set_up(chip: ATECC, pin_key: bytes, pairing: bytes | None = None) -> tuple[b
         if secret == ZEROS:                           # stopped before the SECRET went in
             secret = bc.change_pin(pin_key, pin_key, os.urandom(32))
         return pairing, secret
+    if roll is not None:
+        # a fresh pairing secret before the PIN goes in (the PIN digest is
+        # mixed with it, so this can only happen while no PIN is set): any
+        # copy of the card holding the old one is told the chip belongs to
+        # another card, without spending a try. roll(new) saves it first.
+        pairing = bc.roll_pairing(roll)
     return pairing, bc.change_pin(None, pin_key)

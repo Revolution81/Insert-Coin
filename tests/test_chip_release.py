@@ -286,3 +286,75 @@ def test_old_single_record_is_migrated(tmp_path):
     assert _rel(v)["pairing"] == rec["pairing"] and not os.path.exists(v.pending_path)
     v.bind_blank_chip(PIN, plug.chip)
     assert v.info()["blank_chip"]
+
+
+# --------------------------------------------------------------- 0.9.26
+def test_a_stale_copy_cant_spend_the_chips_tries(tmp_path):
+    """The owner's case (21 Dec): a copy made while the chip was unbound,
+    then the chip bound from the other card. The stale copy must be told
+    the chip belongs to another card, without one try spent."""
+    v, plug = bound(tmp_path)
+    v.unbind_chip(PIN)
+    stale_dir = tmp_path / "stale"
+    shutil.copytree(tmp_path, stale_dir, ignore=shutil.ignore_patterns("stale"))
+    v.bind_blank_chip(PIN, plug.chip)                   # card 1 binds it again
+    before = v.chip_tries()
+    stale = Vault(str(stale_dir), chip_factory=plug.factory)
+    tag = _rel(stale)["serial"]
+    assert not stale.released_usable(tag)               # the menu won't offer SET UP as "free"
+    for pin in (PIN, PIN, PIN):                         # again and again: refused before any try
+        with pytest.raises(B.NotThisChip):
+            stale.bind_blank_chip(pin, plug.chip)
+    assert v.chip_tries() == before                     # not a single try spent
+    assert stale.released_chip(tag) is None             # the stale record is dropped
+    assert v.unlock(PIN).mnemonic == WORDS.strip()      # card 1 is fine
+
+
+def test_binding_rolls_the_pairing_secret(tmp_path):
+    """Whatever pairing secret the card had before SET UP CHIP, the bound
+    wallet uses a new one."""
+    v, plug = bound(tmp_path)
+    v.unbind_chip(PIN)
+    before = _rel(v)["pairing"]
+    v.bind_blank_chip(PIN, plug.chip)
+    after = v._read()["bc"]["pairing"]
+    assert after != before
+    assert not _pairs(plug, before) and _pairs(plug, after)
+
+
+def test_a_fresh_chip_is_rolled_too(tmp_path):
+    v, plug = bound(tmp_path)
+    assert _pairs(plug, v._read()["bc"]["pairing"])
+    # the setup record's secret (what a copy made mid-setup would hold) is dead
+    plug2 = Plug()
+    v2 = Vault(str(tmp_path / "w2"), chip_factory=plug2.factory)
+    v2.create(PIN, WORDS, "testnet")
+    seen = {}
+    real = B.BlankChip.roll_pairing
+
+    def spy(self, save):
+        seen["old"] = self.pairing
+        return real(self, save)
+    import unittest.mock as m
+    with m.patch.object(B.BlankChip, "roll_pairing", spy):
+        v2.bind_blank_chip(PIN, plug2.chip)
+    assert not _pairs(plug2, base64.b64encode(seen["old"]).decode())
+
+
+def test_bind_roll_cut_off_resumes(tmp_path, monkeypatch):
+    """Power cut after the new secret was saved, before the seed file: SET
+    UP CHIP again picks the secret the chip knows and finishes."""
+    v, plug = bound(tmp_path)
+    v.unbind_chip(PIN)
+
+    def cut(self, save):
+        save(os.urandom(32))
+        raise KeyboardInterrupt("power cut")
+    monkeypatch.setattr(B.BlankChip, "roll_pairing", cut)
+    with pytest.raises(KeyboardInterrupt):
+        v.bind_blank_chip(PIN, plug.chip)
+    monkeypatch.undo()
+    assert _rel(v).get("old")
+    v.bind_blank_chip(PIN, plug.chip)
+    assert v.info()["blank_chip"] and v.unlock(PIN).mnemonic == WORDS.strip()
+    assert v.chip_tries() == (0, L.TRY_LIMIT)

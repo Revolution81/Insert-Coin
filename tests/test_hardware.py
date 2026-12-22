@@ -552,3 +552,27 @@ def test_lock_screen_shows_the_chips_count_after_a_copied_card(app, monkeypatch,
     settle(app)
     assert app.signer.status()["unlocked"]
     assert app.signer.chip_tries()["left"] == 13
+
+
+def test_stale_card_is_not_offered_set_up(app, monkeypatch, tmp_path):  # noqa: F811
+    """0.9.26: a card copied while the chip was unbound, after another copy
+    bound the chip: the menu doesn't offer SET UP CHIP, and says why."""
+    import shutil
+    from ui.hardware_flow import chip_menu
+    monkeypatch.setenv("CZ_SE", "sim-blank")
+    app.refresh_hardware()
+    create_wallet(app, pin="1234", use_chip=True)
+    d = str(tmp_path / "signer")
+    signer = app.signer._local.signer                 # the signer's own calls (no screens)
+    signer.unbind_chip(pin="1234")
+    stale = str(tmp_path / "stale")
+    shutil.copytree(d, stale)                         # the copy made while unbound
+    signer.setup_blank_chip(pin="1234")               # bound again from this card
+    shutil.rmtree(d)
+    shutil.copytree(stale, d)                         # now the stale card goes in
+    app.refresh_hardware()
+    assert not app.hw["chip"]["chip_released"] and not app.hw["chip"]["setup_pending"]
+    chip_menu(app, m5=False)
+    app.render(0)
+    assert "SET UP CHIP" not in _names(app)
+    assert "destroyed: can't be used here." in app.visible.info

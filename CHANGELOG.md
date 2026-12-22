@@ -2,6 +2,32 @@
 
 Newest first. Version numbers follow `core/version.py`; every release is signed (see `tools/release.py`).
 
+## 0.9.26: an old copy of the card can't spend the chip's tries
+
+- **Found on the device 21 Dec.** A card copied while the chip was unbound
+  still held the chip's pairing secret. After the other card bound the
+  chip, the old copy's attempts reached it, failed against the new PIN,
+  and each one cost a chip try without the copy's own count moving. That
+  went on until the chip refused for good. The owner caught the gap on 19
+  Dec with two cards, and a chip was used up this way on 21 Dec.
+- **SET UP CHIP now rolls the pairing secret as it binds,** just before
+  the new PIN goes in: the PIN digest is mixed with the pairing secret, so
+  it can only happen then. It uses the same steps as UNBIND: the new secret
+  is saved with the old one before the chip takes it, and a cut anywhere
+  resumes. Any older copy of the card, from before, during or after an
+  unbound time, is then refused at the pairing check, **before any PIN
+  try**: "That chip is bound to another card (or another copy of this one)
+  now. No try was used." Its stale record is dropped.
+- **The SECURE CHIP menu checks the record against the chip** (no try
+  used) before offering SET UP CHIP on an unbound chip. A stale card sees
+  "Set up by another card, or destroyed", not "free" or "Setup was cut
+  short".
+- Tests: the owner's case (a stale copy refused three times with the
+  right PIN, chip count unchanged), the roll on bind for fresh and unbound
+  chips, a bind cut off mid-roll, and the menu on a stale card. 962 pass.
+- Not yet tried on a real chip: UNBIND, copy the card, SET UP CHIP on the
+  original, then try the copy.
+
 ## 0.9.25: Keep the selected theme through unlock and signing
 
 The lock screen and PIN prompt now show the saved landscape. The signer

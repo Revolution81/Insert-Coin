@@ -321,6 +321,10 @@ after each step if something looks wrong.
       **SET UP CHIP** again: CHIP SET UP, TRIES LEFT 13, and the seed needs
       the chip again. The card image from the copied-card step now gets
       "no longer answers this card".
+- [ ] **Old copy after re-binding** (0.9.26): UNBIND CHIP on card 1, copy
+      it to card 2, SET UP CHIP on card 1. Card 2 in: SECURE CHIP shows "Set
+      up by another card, or destroyed" (no SET UP CHIP). Card 1 back in:
+      TRIES LEFT still 13 / 0 wrong.
 - [ ] **DESTROY CHIP** is offered next to it with two NO-first warnings
       (back out of both; leave the real test to the TRY LIMIT TEST below).
 - [ ] **TRY LIMIT TEST** (TEST CHIP; ENDS THE CHIP): TEST PASSED, "after 13

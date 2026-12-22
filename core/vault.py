@@ -645,6 +645,7 @@ class Vault:
         tag = hashlib.sha256(chip.serial()).hexdigest()[:16]
         self._migrate_released()
         pending = self.released_chip(tag)       # a chip this card unbound: its own record
+        from_released = pending is not None
         if pending is None:
             try:
                 with open(self.pending_path) as f:
@@ -658,12 +659,30 @@ class Vault:
         kdf = {"alg": "argon2id", "t": ARGON_T, "m": ARGON_M, "p": ARGON_P,
                "salt": pending["salt"]}
         argon = _argon(pin, kdf)
+        # A fresh pairing secret as the chip is bound (0.9.26): any older copy
+        # of this card, from before or during an unbound time, is then told
+        # the chip belongs to another card, without spending a try. Saved to
+        # the record (old and new) before the chip takes it, as on UNBIND.
+        def save(new: bytes) -> None:
+            rec = dict(pending, pairing=_b64(new), old=_b64(old))
+            if from_released:
+                self._save_released(rec)
+            else:
+                _atomic_write(self.pending_path, json.dumps(rec).encode())
         try:
-            pairing = self._pending_pairing(chip, pending)
-            _, secret = blank_chip.set_up(chip, _hmac(argon, BC_PIN_LABEL), pairing)
+            pairing = old = self._pending_pairing(chip, pending)
+            pairing, secret = blank_chip.set_up(chip, _hmac(argon, BC_PIN_LABEL), pairing,
+                                                roll=save)
         except blank_chip.WrongPin:
             raise VaultError("the chip already has a PIN from a setup cut short: "
                              "use the PIN you chose then")
+        except blank_chip.NotThisChip:
+            if from_released:                   # a stale copy: another card has bound it since
+                try:
+                    os.remove(self._released_path(tag))
+                except FileNotFoundError:
+                    pass
+            raise
         return kdf, {"serial": tag, "pairing": _b64(pairing)}, secret, argon
 
     def end_chip(self) -> bool:
@@ -834,6 +853,19 @@ class Vault:
 
     def released_chip(self, tag: str) -> dict | None:
         return self.released_chips().get(tag)
+
+    def released_usable(self, tag: str) -> bool:
+        """Whether this card's record for that unbound chip still drives it
+        (another copy of the card may have bound it since). Costs no try."""
+        rec = self.released_chip(tag)
+        if rec is None:
+            return False
+        chip = self._find(tag)
+        if chip is None:
+            return False
+        from .hw import blank_chip
+        bc = blank_chip.BlankChip(chip)
+        return any(bc._pairs(_unb64(p)) for p in (rec.get("pairing"), rec.get("old")) if p)
 
     def setup_resumable(self) -> bool:
         """A setup cut short, or a chip this card unbound: SET UP CHIP may

@@ -1002,7 +1002,8 @@ def _set_pin(c, mnemonic, network, passphrase, store):
         chip = c.signer.chip_status()
     except Exception:                            # noqa: BLE001 - no chip is the usual case
         chip = {}
-    if chip.get("state") == "blank" or (chip.get("state") == "guard" and chip.get("setup_pending")):
+    if chip.get("state") == "blank" or (chip.get("state") == "guard" and (
+            chip.get("setup_pending") or chip.get("chip_released"))):
         def set_up(c):
             c.push(ConfirmScreen("SET UP CHIP?", [
                 "A new chip is locked for good",

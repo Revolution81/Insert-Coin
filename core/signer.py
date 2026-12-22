@@ -274,10 +274,13 @@ class Signer:
         tag = self.vault.chip_tag() if self.vault.exists() else None
         st["in_use"] = tag is not None
         rel = self.vault.released_chips()                               # unbound: set up again
-        st["setup_pending"] = os.path.exists(self.vault.pending_path) or bool(rel)
-        st["chip_released"] = any(
-            f.get("serial") and hashlib.sha256(bytes.fromhex(f["serial"])).hexdigest()[:16]
-            in rel for f in st.get("found", []) or [st])
+        st["setup_pending"] = os.path.exists(self.vault.pending_path)   # a setup cut short
+        tags = [hashlib.sha256(bytes.fromhex(f["serial"])).hexdigest()[:16]
+                for f in st.get("found", []) or [st] if f.get("serial")]
+        try:                    # only if this card's record still drives the chip (no try spent)
+            st["chip_released"] = any(t in rel and self.vault.released_usable(t) for t in tags)
+        except Exception:  # noqa: BLE001 - not answering: don't offer it
+            st["chip_released"] = False
         if tag is not None:
             st["blank_chip"] = bool(self.vault.info().get("blank_chip"))
             mine = [f for f in st.get("found", []) if f.get("serial")
@@ -312,7 +315,8 @@ class Signer:
         try:
             self.vault.bind_blank_chip(pin, chip)
         except blank_chip.NotThisChip:
-            raise SignerError("that chip was set up with another card")
+            raise SignerError("That chip is bound to another card (or another copy of "
+                              "this one) now. No try was used.")
         self._duress = self._wipe_set = False
         self._game = None
         return self.chip_status()
