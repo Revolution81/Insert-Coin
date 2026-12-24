@@ -2,6 +2,23 @@
 
 Newest first. Version numbers follow `core/version.py`; every release is signed (see `tools/release.py`).
 
+## 0.9.28: Coin Update, for the hand-installed Spending Edition
+
+- `tools/spending/install.sh` builds and installs the Spending Edition on a
+  card with M5Stack's own system and adds a **Coin Update** icon.
+- **Coin Update** fetches the newest version from GitHub, shows what
+  changed and asks first. It builds it and starts it out of sight with a
+  throwaway wallet (`check.py`); only if that works is it installed. The
+  version before is kept, and B goes back to it. It stops if the wallet is
+  open or GitHub's history was rewritten. Wallet data is never touched.
+- **These updates aren't signed with the release key**: they trust GitHub
+  over HTTPS, so whoever can push to the repo can change the wallet. That's
+  why it's only for small amounts. The Savings Edition still takes signed
+  updates only, and none of this is in the Store package.
+- ABOUT shows the commit in the Spending Edition too. Rebuilds reuse the
+  four Python packages already downloaded, after checking them again.
+- Simulator and stand-in tested; not yet tried on the device.
+
 ## 0.9.27: theme touch-ups
 
 - The "///" marks in the bottom corners of Neon Bay, Sakura, Aurora and

@@ -79,7 +79,28 @@ starts at boot: only the socket listens.
 - **The rest of the device runs as usual**: M5Stack's launcher and other
   Store apps share the system. On the wallet image nothing else runs.
 
-## Install on a device by hand (before publishing)
+## Install by hand, with a Coin Update icon
+
+On a card with M5Stack's own system, in its Terminal or over SSH:
+
+```
+sudo apt-get update && sudo apt-get install -y git
+git clone --depth 1 https://github.com/Revolution81/Insert-Coin ~/coin
+bash ~/coin/tools/spending/install.sh
+sudo reboot
+```
+
+**Coin Update** on the home screen then fetches the newest version, shows
+what changed, asks, builds it, checks that it starts, and installs it. B
+goes back to the version before. SETUP › UPDATE in the wallet still says
+the Store does it: ignore that until the Store has it.
+
+These updates trust GitHub, not the release key: anyone who can push to the
+repo can change the wallet. Small amounts only. To remove both:
+`sudo apt remove insert-coin` and
+`sudo rm /usr/share/APPLaunch/applications/insert-coin-update.desktop`.
+
+## Install one package file by hand
 
 ```
 sudo apt install ./insert-coin_0.9.2_arm64.deb

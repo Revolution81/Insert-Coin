@@ -38,6 +38,7 @@ import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+from core.update import _git_commit  # noqa: E402
 from core.version import VERSION  # noqa: E402
 
 PKG = "insert-coin"
@@ -206,11 +207,22 @@ def lock_version(name: str) -> str:
     raise SystemExit(f"{name} isn't in requirements.lock")
 
 
-def vendor(dest: str, cache: str) -> None:
+def vendor(dest: str, cache_root: str) -> None:
     """The pure-Python packages Debian doesn't have (or has older), from
-    PyPI, each file checked against requirements.lock before use."""
+    PyPI, each file checked against requirements.lock before use. A file
+    from an earlier build is used again, after the same check."""
     hashes = lock_hashes()
+
+    def find(cache: str, dist: str, ver: str) -> list[str]:
+        stem = dist.replace("-", "_").lower()
+        return sorted(f for f in (os.listdir(cache) if os.path.isdir(cache) else ())
+                      if f.lower().startswith((dist.lower() + "-", stem + "-")) and f"-{ver}" in f)
+
+    def sha(path: str) -> str:
+        return hashlib.sha256(open(path, "rb").read()).hexdigest()
+
     for dist, module in VENDORED.items():
+        cache = os.path.join(cache_root, dist)
         ver = lock_version(dist)
         fmt = ["--no-binary", ":all:"] if dist == "embit" else ["--only-binary", ":all:",
                                                                  "--platform", "any"]
@@ -222,19 +234,18 @@ def vendor(dest: str, cache: str) -> None:
         env = {k: v for k, v in os.environ.items()
                if k not in ("PIP_EXTRA_INDEX_URL", "PIP_INDEX_URL", "PIP_FIND_LINKS")}
         env.setdefault("PIP_CONFIG_FILE", os.devnull)
-        shutil.rmtree(cache, ignore_errors=True)
-        os.makedirs(cache)
-        subprocess.run([sys.executable, "-m", "pip", "download", "-q", "--no-cache-dir",
-                        "--index-url", "https://pypi.org/simple", "--no-deps",
-                        "--dest", cache, *fmt, f"{dist}=={ver}"], check=True, env=env)
-        stem = dist.replace("-", "_")
-        files = [f for f in os.listdir(cache)
-                 if f.lower().startswith((dist.lower() + "-", stem.lower() + "-"))
-                 and f"-{ver}" in f]
+        files = find(cache, dist, ver)
+        if not files or sha(os.path.join(cache, files[0])) not in hashes[dist.lower()]:
+            shutil.rmtree(cache, ignore_errors=True)
+            os.makedirs(cache)
+            subprocess.run([sys.executable, "-m", "pip", "download", "-q", "--no-cache-dir",
+                            "--index-url", "https://pypi.org/simple", "--no-deps",
+                            "--dest", cache, *fmt, f"{dist}=={ver}"], check=True, env=env)
+            files = find(cache, dist, ver)
         if not files:
             raise SystemExit(f"{dist} {ver}: nothing downloaded")
-        path = os.path.join(cache, sorted(files)[0])
-        digest = hashlib.sha256(open(path, "rb").read()).hexdigest()
+        path = os.path.join(cache, files[0])
+        digest = sha(path)
         if digest not in hashes[dist.lower()]:
             raise SystemExit(f"{os.path.basename(path)}: SHA-256 {digest} isn't in requirements.lock")
         with tempfile.TemporaryDirectory() as tmp:
@@ -270,6 +281,10 @@ def copy_code(dest: str) -> None:
         if os.path.exists(os.path.join(ROOT, f)):
             shutil.copy2(os.path.join(ROOT, f), os.path.join(dest, f))
     shutil.copy2(os.path.join(ROOT, "docs", "SPENDING_EDITION.md"), os.path.join(dest, "SPENDING_EDITION.md"))
+    commit = _git_commit(ROOT)
+    if commit:                                        # ABOUT shows it
+        with open(os.path.join(dest, "BUILD"), "w", encoding="utf-8") as f:
+            f.write(commit + "\n")
     os.makedirs(os.path.join(dest, "store"))
     shutil.copy2(os.path.join(ROOT, "store", "insert-coin-power"), os.path.join(dest, "store"))
     shutil.copy2(os.path.join(ROOT, "deploy", "cz-light"), os.path.join(dest, "store", "cz-light"))
