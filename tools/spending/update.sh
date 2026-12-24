@@ -1,5 +1,5 @@
 #!/bin/bash
-# Coin Update: puts the newest Insert Coin from GitHub on this device.
+# Insert Coin Update: puts the newest Insert Coin from GitHub on this device.
 #
 # Shows what changed and asks first. Then it builds the new version and
 # starts it out of sight with a throwaway wallet. Only if that works is it

@@ -2,11 +2,11 @@
 
 Newest first. Version numbers follow `core/version.py`; every release is signed (see `tools/release.py`).
 
-## 0.9.28: Coin Update, for the hand-installed Spending Edition
+## 0.9.28: Insert Coin Update, for the hand-installed Spending Edition
 
 - `tools/spending/install.sh` builds and installs the Spending Edition on a
-  card with M5Stack's own system and adds a **Coin Update** icon.
-- **Coin Update** fetches the newest version from GitHub, shows what
+  card with M5Stack's own system and adds an **Insert Coin Update** icon.
+- **Insert Coin Update** fetches the newest version from GitHub, shows what
   changed and asks first. It builds it and starts it out of sight with a
   throwaway wallet (`check.py`); only if that works is it installed. The
   version before is kept, and B goes back to it. It stops if the wallet is

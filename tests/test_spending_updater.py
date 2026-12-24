@@ -1,4 +1,4 @@
-"""tools/spending/update.sh (the Coin Update icon), against a small stand-in
+"""tools/spending/update.sh (the Insert Coin Update icon), against a small stand-in
 repo: what it installs, when it refuses, and that a bad version never
 replaces a working one."""
 import os

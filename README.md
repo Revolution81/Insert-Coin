@@ -201,7 +201,7 @@ insert-coin` removes it; the wallet's data stays until you use WIPE DEVICE
 first. Keep only spending money on it.
 
 Or run `bash tools/spending/install.sh` there instead: it does the same and
-adds a **Coin Update** icon that fetches new versions from GitHub
+adds an **Insert Coin Update** icon that fetches new versions from GitHub
 ([how, and what it trusts](docs/SPENDING_EDITION.md)).
 
 **For development**, `sudo sh deploy/install.sh --app` installs the same

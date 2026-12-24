@@ -79,7 +79,7 @@ starts at boot: only the socket listens.
 - **The rest of the device runs as usual**: M5Stack's launcher and other
   Store apps share the system. On the wallet image nothing else runs.
 
-## Install by hand, with a Coin Update icon
+## Install by hand, with a Insert Coin Update icon
 
 On a card with M5Stack's own system, in its Terminal or over SSH:
 
@@ -90,7 +90,7 @@ bash ~/coin/tools/spending/install.sh
 sudo reboot
 ```
 
-**Coin Update** on the home screen then fetches the newest version, shows
+**Insert Coin Update** on the home screen then fetches the newest version, shows
 what changed, asks, builds it, checks that it starts, and installs it. B
 goes back to the version before. SETUP › UPDATE in the wallet still says
 the Store does it: ignore that until the Store has it.

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Installs Insert Coin's Spending Edition on M5Stack's own system, and adds
-# the Coin Update icon to the home screen. Safe to run again.
+# the Insert Coin Update icon to the home screen. Safe to run again.
 #
 #   git clone --depth 1 https://github.com/Revolution81/Insert-Coin ~/coin
 #   bash ~/coin/tools/spending/install.sh
@@ -25,7 +25,7 @@ sudo apt-get install -y libzbar0t64 || sudo apt-get install -y libzbar0
 
 bash "$here/tools/spending/update.sh" --first
 
-printf '[Desktop Entry]\nType=Application\nName=Coin Update\nComment=Update Insert Coin from GitHub\nExec=bash %s\nTerminal=true\nIcon=share/images/insert-coin.png\n' \
+printf '[Desktop Entry]\nType=Application\nName=Insert Coin Update\nComment=Update Insert Coin from GitHub\nExec=bash %s\nTerminal=true\nIcon=share/images/insert-coin.png\n' \
   "$here/tools/spending/update.sh" | sudo tee "$apps/applications/insert-coin-update.desktop" >/dev/null
 echo
 echo "Done. Restart the device once: sudo reboot"
